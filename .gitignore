@@ -1,0 +1,59 @@
+# Unity이 자동으로 다시 만드는 폴더
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# 빌드 결과물 (실행 파일은 GitHub Releases로 배포)
+/[Bb]uild/
+/[Bb]uilds/
+
+# 에디터 빌더가 생성하는 에셋과 씬 (Civilization 메뉴로 다시 만든다)
+/Assets/Generated/
+/Assets/Generated.meta
+/Assets/GeneratedEnvTest/
+/Assets/GeneratedEnvTest.meta
+/Assets/Scenes/EP0_Awakening.unity
+/Assets/Scenes/EP0_Awakening.unity.meta
+/Assets/Scenes/EP1_FirstFire.unity
+/Assets/Scenes/EP1_FirstFire.unity.meta
+/Assets/Scenes/EnvTest.unity
+/Assets/Scenes/EnvTest.unity.meta
+/Assets/Scenes/CharacterTest.unity
+/Assets/Scenes/CharacterTest.unity.meta
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+
+# 기타
+sysinfo.txt
+crashlytics-buildid.txt
+*.apk
+*.aab
+*.unitypackage
+.DS_Store
+Thumbs.db
+
+# Claude 개인 설정
+.claude/settings.local.json

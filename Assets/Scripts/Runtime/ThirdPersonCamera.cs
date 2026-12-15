@@ -1,0 +1,68 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Civ
+{
+    public class ThirdPersonCamera : MonoBehaviour
+    {
+        public Transform target;
+        public float distance = 4.2f, minDistance = 0.8f, height = 1.55f, sensitivity = 0.12f;
+        public float minPitch = -25f, maxPitch = 65f;
+        public float yaw, pitch = 8f;
+        public bool InputEnabled = true;
+        public LayerMask collisionMask = ~(1 << 2);
+
+        [Header("Cinematic override")]
+        public bool cinematic;
+        public Vector3 cinePos;
+        public Quaternion cineRot = Quaternion.identity;
+
+        float currentDist;
+        bool cursorWanted = true;
+
+        void Start() => currentDist = distance;
+
+        void LateUpdate()
+        {
+            UpdateCursor();
+            if (target == null) return;
+
+            if (cinematic)
+            {
+                transform.position = Vector3.Lerp(transform.position, cinePos, Time.deltaTime * 0.9f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, cineRot, Time.deltaTime * 0.9f);
+                return;
+            }
+
+            var mouse = Mouse.current;
+            if (InputEnabled && mouse != null && Cursor.lockState == CursorLockMode.Locked)
+            {
+                var d = mouse.delta.ReadValue();
+                yaw += d.x * sensitivity;
+                pitch = Mathf.Clamp(pitch - d.y * sensitivity, minPitch, maxPitch);
+            }
+
+            var rot = Quaternion.Euler(pitch, yaw, 0f);
+            Vector3 pivot = target.position + Vector3.up * height;
+            Vector3 dir = rot * Vector3.back;
+            float want = distance;
+            if (Physics.SphereCast(pivot, 0.25f, dir, out var hit, distance, collisionMask, QueryTriggerInteraction.Ignore))
+                want = Mathf.Max(minDistance, hit.distance - 0.05f);
+            currentDist = want < currentDist ? want : Mathf.Lerp(currentDist, want, Time.deltaTime * 4f);
+
+            transform.position = pivot + dir * currentDist;
+            transform.rotation = rot;
+        }
+
+        void UpdateCursor()
+        {
+            var kb = Keyboard.current;
+            var m = Mouse.current;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame) cursorWanted = false;
+            if (m != null && m.leftButton.wasPressedThisFrame) cursorWanted = true;
+            bool lockIt = cursorWanted && !cinematic;
+            Cursor.lockState = lockIt ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !lockIt;
+        }
+    }
+}
