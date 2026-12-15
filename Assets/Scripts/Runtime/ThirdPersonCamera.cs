@@ -35,7 +35,7 @@ namespace Civ
             }
 
             var mouse = Mouse.current;
-            if (InputEnabled && mouse != null && Cursor.lockState == CursorLockMode.Locked)
+            if (InputEnabled && !UIState.Modal && mouse != null && Cursor.lockState == CursorLockMode.Locked)
             {
                 var d = mouse.delta.ReadValue();
                 yaw += d.x * sensitivity;
@@ -58,9 +58,9 @@ namespace Civ
         {
             var kb = Keyboard.current;
             var m = Mouse.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame) cursorWanted = false;
-            if (m != null && m.leftButton.wasPressedThisFrame) cursorWanted = true;
-            bool lockIt = cursorWanted && !cinematic;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && !UIState.Modal && UIState.ClosedFrame != Time.frameCount) cursorWanted = false;
+            if (m != null && m.leftButton.wasPressedThisFrame && !UIState.Modal) cursorWanted = true;
+            bool lockIt = cursorWanted && !cinematic && !UIState.Modal;
             Cursor.lockState = lockIt ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !lockIt;
         }

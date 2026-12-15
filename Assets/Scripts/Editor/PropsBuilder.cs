@@ -574,7 +574,7 @@ namespace CivEditor
             return Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(elev, 0f, 0f) * Vector3.up;
         }
 
-        /// <summary>Branching tree. kind 0 = full canopy, 1 = thin canopy, 2 = dead (bare branches). Not merged — the caller merges.</summary>
+        /// <summary>Branching tree. kind 0 = full canopy, 1 = thin canopy, 2 = dead (bare branches). Not merged; the caller merges.</summary>
         static Transform Tree(Transform parent, Vector3 pos, float h, int kind, float trunkR = 0f)
         {
             var r = new System.Random(rng.Next());

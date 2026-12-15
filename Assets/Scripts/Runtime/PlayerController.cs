@@ -118,7 +118,7 @@ namespace Civ
             var kb = Keyboard.current;
             Vector2 input = Vector2.zero;
             bool run = false, jumpPressed = false;
-            if (InputEnabled && !Sitting && GetUp < 0f && kb != null)
+            if (InputEnabled && !UIState.Modal && !Sitting && GetUp < 0f && kb != null)
             {
                 if (kb.wKey.isPressed || kb.upArrowKey.isPressed) input.y += 1;
                 if (kb.sKey.isPressed || kb.downArrowKey.isPressed) input.y -= 1;

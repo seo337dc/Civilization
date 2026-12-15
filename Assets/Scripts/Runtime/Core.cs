@@ -5,6 +5,14 @@ using UnityEngine;
 namespace Civ
 {
     /// <summary>Item ids and their Korean display names.</summary>
+    /// <summary>Shared UI state. While a full-screen window (the bag) is open, movement, interaction and mouse look pause.</summary>
+    public static class UIState
+    {
+        public static bool Modal;
+        /// <summary>Frame a window closed on, so the same Esc press does not also release the cursor.</summary>
+        public static int ClosedFrame = -1;
+    }
+
     public static class ItemIds
     {
         public const string Stick = "stick";
@@ -12,6 +20,7 @@ namespace Civ
         public const string Stone = "stone";
         public const string Salt = "salt";
         public const string Knife = "knife";
+        public const string Backpack = "backpack";
 
         public static string DisplayName(string id) => id switch
         {
@@ -20,7 +29,19 @@ namespace Civ
             Stone => "돌",
             Salt => "소금 병",
             Knife => "주방칼",
+            Backpack => "낡은 배낭",
             _ => id,
+        };
+
+        public static string Describe(string id) => id switch
+        {
+            Stick => "바싹 마른 가지. 불쏘시개로 쓰기 좋다.",
+            Grass => "손으로 비비면 부스러진다. 불씨를 받기에 딱 좋다.",
+            Stone => "주먹만 한 돌. 불자리를 두르는 데 쓴다.",
+            Salt => "마트 수납장에서 찾았다. 습기만 피하면 썩지 않는다.",
+            Knife => "날이 아직 멀쩡하다. 덩굴을 자르고 나무를 깎을 수 있다.",
+            Backpack => "가게 계산대 위에 있던 배낭. 낡았어도 끈과 지퍼는 아직 멀쩡하다.",
+            _ => "",
         };
     }
 
@@ -49,6 +70,13 @@ namespace Civ
         bool CanUse(Interactor who);
         void Interact(Interactor who);
         void SetHoldProgress(float t);
+    }
+
+    /// <summary>Optional: a name and an anchor point for the on-screen marker floating over the object.</summary>
+    public interface IMarked
+    {
+        string Label { get; }
+        Vector3 MarkerPoint { get; }
     }
 
     public static class Interactables

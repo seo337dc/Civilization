@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Civ
 {
-    public class Pickup : MonoBehaviour, IInteractable
+    public class Pickup : MonoBehaviour, IInteractable, IMarked
     {
         public string itemId = ItemIds.Stick;
         public int amount = 1;
@@ -16,7 +16,9 @@ namespace Civ
         void OnEnable() => Interactables.Register(this);
         void OnDisable() => Interactables.Unregister(this);
 
-        public string GetPrompt(Interactor who) => $"{ItemIds.DisplayName(itemId)} 줍기";
+        public string GetPrompt(Interactor who) => "줍기";
+        public string Label => ItemIds.DisplayName(itemId);
+        public Vector3 MarkerPoint => transform.position + Vector3.up * 0.65f;
         public bool CanUse(Interactor who) => true;
         public void SetHoldProgress(float t) { }
 

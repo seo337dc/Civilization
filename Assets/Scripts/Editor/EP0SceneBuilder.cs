@@ -37,9 +37,7 @@ namespace CivEditor
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             makeStatic = true;
 
-            mShopFloor = Mat("ShopFloor", new Color(0.26f, 0.25f, 0.23f), 0.08f);
-            mShopWall = Mat("ShopWall", new Color(0.36f, 0.35f, 0.33f), 0.04f);
-            mCardboard = Mat("Cardboard", new Color(0.4f, 0.31f, 0.2f), 0.04f);
+            CreateInteriorMaterials();
             mPoster = Mat("Poster", new Color(0.74f, 0.71f, 0.6f), 0.05f);
             mPosterOld = Mat("PosterOld", new Color(0.6f, 0.58f, 0.5f), 0.05f);
             mClockFace = Mat("ClockFace", new Color(0.66f, 0.64f, 0.56f), 0.2f);
@@ -69,6 +67,7 @@ namespace CivEditor
             makeStatic = false;
             var doorGlint = Glint(null, new Vector3(-10.1f, 2.5f, 69.6f), 0.2f);
             doorGlint.name = "DoorGlint";
+            doorGlint.AddComponent<Waypoint>().label = "가게 입구";
 
             var player = BuildPlayer(new Vector3(0f, 0.1f, 6f));
             BuildBackpackProp(player);
@@ -91,6 +90,7 @@ namespace CivEditor
             dir.martGlint = mart.entranceGlint;
             dir.martLights = mart.lights.ToArray();
             dir.martBeams = mart.beams.ToArray();
+            BuildItemStage(sys, player, hud);
             dir.shopMin = new Vector2(ShopX1 + 0.2f, ShopZ0);
             dir.shopMax = new Vector2(ShopX0 - 0.4f, ShopZ1);
 
@@ -170,186 +170,24 @@ namespace CivEditor
 
         // ============================================================ the abandoned shop
 
-        static void BuildShop(Transform env)
-        {
-            var g = Group("AbandonedShop", env);
-            float cx = (ShopX0 + ShopX1) * 0.5f, cz = (ShopZ0 + ShopZ1) * 0.5f;
-            float w = ShopX0 - ShopX1, len = ShopZ1 - ShopZ0;
-            const float t = 0.3f;
-            float fx = ShopX0 - t * 0.5f;   // facade centre plane
-
-            // floor + dirt drifted in
-            Box("Floor", g, new Vector3(cx, 0.02f, cz), new Vector3(w, 0.04f, len), mShopFloor);
-            for (int i = 0; i < 14; i++)
-                Box("FloorDirt", g, new Vector3(R(ShopX1 + 1f, ShopX0 - 0.5f), 0.045f + i * 0.0003f, R(ShopZ0 + 1f, ShopZ1 - 1f)),
-                    new Vector3(R(0.6f, 2.2f), 0.01f, R(0.6f, 2.2f)), Chance(0.6f) ? mDirt : mMossDark, new Vector3(0f, R(0f, 360f), 0f), false);
-
-            // street facade: door 68–71.2, two broken shop windows
-            void F(float z0, float z1, float y0, float y1) =>
-                Box("Facade", g, new Vector3(fx, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f), new Vector3(t, y1 - y0, z1 - z0), mShopWall);
-            F(ShopZ0, 62f, 0f, ShopH);
-            F(62f, 66.5f, 0f, 0.9f); F(62f, 66.5f, 2.6f, ShopH);
-            F(66.5f, 68f, 0f, ShopH);
-            F(68f, 71.2f, 2.7f, ShopH);
-            F(71.2f, 73f, 0f, ShopH);
-            F(73f, 78f, 0f, 0.9f); F(73f, 78f, 2.6f, ShopH);
-            F(78f, ShopZ1, 0f, ShopH);
-            Box("DoorFrameTop", g, new Vector3(fx + 0.17f, 2.72f, 69.6f), new Vector3(0.06f, 0.1f, 3.3f), mMetalDark, null, false);
-            Box("SignBoard", g, new Vector3(ShopX0 + 0.08f, 3.35f, cz), new Vector3(0.12f, 0.9f, 10f), mRust, new Vector3(0f, 0f, -4f), false);
-            // the old door, fallen half open
-            Box("Door", g, new Vector3(ShopX0 - 0.9f, 1.25f, 71.0f), new Vector3(0.06f, 2.5f, 1.4f), mMetalDark, new Vector3(0f, 62f, 0f));
-            // glass shards under the windows
-            for (int i = 0; i < 10; i++)
-                Box("Shard", g, new Vector3(ShopX0 + R(-1.2f, 0.8f), 0.06f, Chance(0.5f) ? R(62.2f, 66.3f) : R(73.2f, 77.8f)),
-                    new Vector3(R(0.08f, 0.25f), 0.012f, R(0.08f, 0.3f)), mLens, new Vector3(0f, R(0f, 360f), 0f), false);
-
-            // back + side walls
-            Box("BackWall", g, new Vector3(ShopX1 + t * 0.5f, ShopH * 0.5f, cz), new Vector3(t, ShopH, len), mShopWall);
-            Box("SideWallS", g, new Vector3(cx, ShopH * 0.5f, ShopZ0 + t * 0.5f), new Vector3(w, ShopH, t), mShopWall);
-            Box("SideWallN", g, new Vector3(cx, ShopH * 0.5f, ShopZ1 - t * 0.5f), new Vector3(w, ShopH, t), mShopWall);
-
-            // ceiling + upper floors, both with a collapsed hole above the counter
-            float hx0 = HoleC.x - HoleHalf, hx1 = HoleC.x + HoleHalf, hz0 = HoleC.y - HoleHalf, hz1 = HoleC.y + HoleHalf;
-            void Slab(string n, float y0, float y1, Material m)
-            {
-                void S(float x0, float x1, float z0, float z1) =>
-                    Box(n, g, new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f), new Vector3(x1 - x0, y1 - y0, z1 - z0), m);
-                S(hx1, ShopX0, ShopZ0, ShopZ1);
-                S(ShopX1, hx0, ShopZ0, ShopZ1);
-                S(hx0, hx1, ShopZ0, hz0);
-                S(hx0, hx1, hz1, ShopZ1);
-            }
-            Slab("Ceiling", ShopH, ShopH + 0.3f, mShopWall);
-            float upper = 11f;
-            Slab("UpperFloors", ShopH + 0.3f, ShopH + upper, mConcrete[2]);
-            Windows(g, -1f, -ShopX0, cz, len, ShopH + upper);
-            // broken edge + rebar around the hole, hanging debris
-            for (int i = 0; i < 6; i++)
-                Box("Rebar", g, new Vector3(R(hx0, hx1), ShopH - R(0.1f, 0.5f), Chance(0.5f) ? hz0 : hz1), new Vector3(0.05f, R(0.5f, 1.1f), 0.05f), mRust,
-                    new Vector3(R(-30f, 30f), 0f, R(-30f, 30f)), false);
-            Box("HangingSlab", g, new Vector3(hx0 + 0.2f, ShopH - 0.6f, HoleC.y), new Vector3(0.25f, 1.3f, 2.2f), mShopWall, new Vector3(0f, 0f, -28f), false);
-            for (int i = 0; i < 6; i++)
-            {
-                float vh = R(0.8f, 2.6f);
-                Box("HoleVine", g, new Vector3(R(hx0, hx1), ShopH - vh * 0.5f, Chance(0.5f) ? hz0 + 0.05f : hz1 - 0.05f), new Vector3(R(0.15f, 0.5f), vh, 0.05f), mVine, null, false);
-            }
-
-            // shelves along the back and south walls
-            foreach (float z in new[] { 62.4f, 65.4f })
-                Shelf(g, new Vector3(ShopX1 + 0.6f, 0f, z), 90f, Chance(0.5f));
-            Shelf(g, new Vector3(-14f, 0f, ShopZ0 + 0.6f), 0f, true);
-            Shelf(g, new Vector3(-17f, 0f, ShopZ0 + 0.6f), 0f, false);
-            // a fallen shelf in the middle of the floor
-            var fallen = Group("FallenShelf", g);
-            fallen.localPosition = new Vector3(-17.2f, 0.28f, 66.2f);
-            fallen.localRotation = Quaternion.Euler(0f, 24f, 84f);
-            Box("Frame", fallen, new Vector3(0f, 0f, 0f), new Vector3(2f, 0.45f, 0.5f), mMetalDark);
-            for (int i = 0; i < 6; i++)
-                Cyl("Can", g, new Vector3(R(-18.8f, -15.8f), 0.07f, R(64.8f, 67.6f)), new Vector3(0.1f, 0.06f, 0.1f), Chance(0.5f) ? mRust : mMetal,
-                    new Vector3(90f, R(0f, 360f), 0f), false);
-
-            // counter under the light, register on it
-            var counter = Group("Counter", g);
-            counter.localPosition = new Vector3(HoleC.x, 0f, HoleC.y);
-            Box("CounterBody", counter, new Vector3(0f, 0.5f, 0f), new Vector3(0.9f, 1f, 3.6f), mBark);
-            Box("CounterTop", counter, new Vector3(0f, 1.025f, 0f), new Vector3(1.05f, 0.05f, 3.8f), mMetalDark);
-            Box("Register", counter, new Vector3(0f, 1.2f, -1.2f), new Vector3(0.45f, 0.3f, 0.4f), mMetalDark, new Vector3(0f, 15f, 0f), false);
-            Box("CounterMoss", counter, new Vector3(0.46f, 0.4f, 0.6f), new Vector3(0.02f, 0.7f, 1.4f), mMoss, null, false);
-
-            // boxes, rubble, plants that crept in
-            for (int i = 0; i < 9; i++)
-            {
-                float s = R(0.35f, 0.7f);
-                var p = new Vector3(R(ShopX1 + 0.8f, -12f), s * 0.5f, R(ShopZ0 + 0.8f, ShopZ1 - 0.8f));
-                if (Mathf.Abs(p.z - 69.6f) < 2.2f && p.x > -16f) continue;                       // keep the doorway clear
-                if (Mathf.Abs(p.x - HoleC.x) < 1.4f && Mathf.Abs(p.z - HoleC.y) < 2.4f) continue;   // and the counter
-                Box("Cardboard", g, p, new Vector3(s, s * R(0.7f, 1f), s * R(0.8f, 1.2f)), mCardboard, new Vector3(0f, R(0f, 360f), R(-6f, 6f)), s > 0.5f);
-            }
-            Rubble(g, new Vector3(-22.5f, 0.04f, 78.3f), 0.8f, 6, 0.2f, 0.6f);
-            Rubble(g, new Vector3(-12.2f, 0.04f, 61.4f), 0.7f, 5, 0.2f, 0.5f);
-            for (int i = 0; i < 12; i++)
-            {
-                var p = new Vector3(R(-16f, -11f), 0.04f, R(ShopZ0 + 0.6f, ShopZ1 - 0.6f));
-                GrassTuft(g, p, Chance(0.5f) ? mGrassDry : mGrass, rng.Next(3, 7));
-            }
-            for (int i = 0; i < 5; i++)
-            {
-                float vh = R(1.2f, 3.4f);
-                Box("WallVine", g, new Vector3(ShopX1 + 0.33f, ShopH - vh * 0.5f, R(ShopZ0 + 1f, ShopZ1 - 1f)), new Vector3(0.05f, vh, R(0.4f, 1.3f)), mVine, null, false);
-            }
-
-            // light: sun through the hole + a dim cold fill from the door
-            makeStatic = false;
-            var shaftGo = new GameObject("HoleLight");
-            shaftGo.transform.SetParent(g, false);
-            shaftGo.transform.position = new Vector3(HoleC.x + 0.4f, ShopH + 3.5f, HoleC.y - 0.3f);
-            shaftGo.transform.rotation = Quaternion.Euler(84f, 0f, 0f);
-            var spot = shaftGo.AddComponent<Light>();
-            spot.type = LightType.Spot;
-            spot.range = 12f;
-            spot.spotAngle = 48f;
-            spot.innerSpotAngle = 20f;
-            spot.intensity = 9f;
-            spot.color = new Color(1f, 0.9f, 0.74f);
-            spot.shadows = LightShadows.Soft;
-
-            var fillGo = new GameObject("DoorFill");
-            fillGo.transform.SetParent(g, false);
-            fillGo.transform.position = new Vector3(-13f, 2.4f, 69.6f);
-            var fill = fillGo.AddComponent<Light>();
-            fill.type = LightType.Point;
-            fill.range = 9f;
-            fill.intensity = 1.2f;
-            fill.color = new Color(0.7f, 0.78f, 0.9f);
-            fill.shadows = LightShadows.None;
-
-            var beam = Cyl("LightBeam", g, new Vector3(HoleC.x + 0.15f, ShopH * 0.5f + 0.4f, HoleC.y - 0.1f), new Vector3(2.4f, ShopH * 0.5f + 0.4f, 2.4f), mShaft,
-                new Vector3(4f, 0f, 0f), false);
-            NoShadow(beam).GetComponent<Renderer>().receiveShadows = false;
-            var dust = Particles("Dust", g, new Vector3(HoleC.x, 0.3f, HoleC.y), pDust, new Vector2(7f, 11f), new Vector2(0.05f, 0.18f),
-                new Vector2(0.015f, 0.04f), 4f, 1.1f, 80, -0.002f, Grad(Color.white, 0f, 0.8f, 0f), 1f);
-            var em = dust.emission;
-            em.rateOverTime = 8f;
-            makeStatic = true;
-
-            // keep the invisible lot walls out of the shop's way: the shop walls have colliders already
-        }
-
-        static void Shelf(Transform parent, Vector3 pos, float yaw, bool stocked)
-        {
-            var s = Group("Shelf", parent);
-            s.localPosition = pos;
-            s.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            Box("Back", s, new Vector3(0f, 1f, -0.22f), new Vector3(2.2f, 2f, 0.04f), mMetalDark);
-            foreach (float x in new[] { -1.08f, 1.08f })
-                Box("Side", s, new Vector3(x, 1f, 0f), new Vector3(0.04f, 2f, 0.48f), mMetalDark, null, false);
-            for (int i = 0; i < 4; i++)
-            {
-                float y = 0.15f + i * 0.55f;
-                Box("Board", s, new Vector3(0f, y, 0f), new Vector3(2.16f, 0.03f, 0.46f), Chance(0.3f) ? mRust : mMetal, new Vector3(0f, 0f, Chance(0.2f) ? R(-8f, 8f) : 0f), false);
-                if (!stocked && i > 0) continue;
-                int n = rng.Next(0, 5);
-                for (int k = 0; k < n; k++)
-                    Cyl("Can", s, new Vector3(R(-0.95f, 0.95f), y + 0.08f, R(-0.12f, 0.12f)), new Vector3(0.1f, 0.065f, 0.1f), Chance(0.5f) ? mRust : mCardboard, null, false);
-            }
-        }
-
         // ============================================================ traces of fifty years
 
         static GameObject Glint(Transform parent, Vector3 pos, float size)
         {
             bool prev = makeStatic;
             makeStatic = false;
-            var gl = Sphere("Glint", parent, pos, Vector3.one * size, mGlint, null, false);
-            NoShadow(gl);
-            gl.AddComponent<GlintBob>();
+            // No visible orb any more: just an anchor. The HUD marker draws the ring at this point.
+            var gl = new GameObject("Glint");
+            if (parent) gl.transform.SetParent(parent, false);
+            gl.transform.localPosition = pos;
             makeStatic = prev;
             return gl;
         }
 
-        static Examine AddExamine(GameObject go, float range, Vector3 glintPos, params string[] lines)
+        static Examine AddExamine(GameObject go, string label, float range, Vector3 glintPos, params string[] lines)
         {
             var ex = go.AddComponent<Examine>();
+            ex.label = label;
             ex.lines = lines;
             ex.range = range;
             ex.focusOffset = Vector3.zero;
@@ -380,7 +218,7 @@ namespace CivEditor
             for (int i = 0; i < 6; i++)
                 GrassTuft(tree, new Vector3(R(-1.6f, 1.6f), 0f, R(-2.6f, 2.4f)), Chance(0.4f) ? mGrassDry : mGrass, rng.Next(5, 9));
             MergeGroup(tree, "TreeCar");
-            AddExamine(root, 3.4f, new Vector3(0f, 2.3f, 1.6f),
+            AddExamine(root, "나무가 뚫고 자란 차", 3.4f, new Vector3(0f, 2.3f, 1.6f),
                 "나무가 자동차 지붕을 뚫고 자랐다.",
                 "이만큼 자라려면… 몇십 년은 걸렸을 텐데.");
         }
@@ -420,7 +258,7 @@ namespace CivEditor
             }
             GrassTuft(t, new Vector3(0.2f, 0f, -1.2f), mGrass, 6);
             GrassTuft(t, new Vector3(0.5f, 0f, 1.3f), mGrassDry, 5);
-            AddExamine(root, 3.2f, new Vector3(-0.2f, 2.1f, 0f),
+            AddExamine(root, "버스 정류장", 3.2f, new Vector3(-0.2f, 2.1f, 0f),
                 "'사람을 찾습니다'… 빛바랜 전단이 겹겹이 붙어 있다.",
                 "글씨는 거의 지워졌다. 다들… 어디로 간 거지?");
         }
@@ -451,7 +289,7 @@ namespace CivEditor
             }
             Box("PoleVine", t, new Vector3(0.15f, 1.5f, 0f), new Vector3(0.05f, 2.4f, 0.22f), mVine, null, false);
             GrassTuft(t, new Vector3(0.3f, 0f, 0.2f), mGrass, 6);
-            AddExamine(root, 3f, new Vector3(0.6f, 2.2f, 0f),
+            AddExamine(root, "멈춘 시계", 3f, new Vector3(0.6f, 2.2f, 0f),
                 "시계가 멈춰 있다.",
                 "바늘은 녹슬어 움직이지 않는다. 언제부터 멈춰 있었을까.");
         }
@@ -471,8 +309,6 @@ namespace CivEditor
             prop.transform.rotation = Quaternion.Euler(0f, -90f, 0f) * Quaternion.Euler(-10f, 0f, 0f); // pocket faces the door, leaning back
             prop.isStatic = false;
             prop.AddComponent<BackpackPickup>();
-            var gl = Glint(prop.transform, Vector3.zero, 0.15f);
-            gl.transform.position = prop.transform.position + Vector3.up * 0.65f;
         }
 
         // ============================================================ preview shots

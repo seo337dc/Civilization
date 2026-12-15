@@ -24,6 +24,7 @@ namespace Civ
         IEnumerator Start()
         {
             Time.timeScale = 4f;
+            ItemShowcase.AutoClose = true;
             if (Environment.GetCommandLineArgs().Contains("-civ-ep1") && SceneManager.GetActiveScene().buildIndex == 0)
             {
                 SceneManager.LoadScene(1);
@@ -51,6 +52,7 @@ namespace Civ
             yield return new WaitForSecondsRealtime(0.6f);
             yield return Snap("2_gameplay");
 
+            bool cardShot = false;
             var cc = interactor.GetComponent<CharacterController>();
             foreach (var p in Interactables.All.OfType<Pickup>().ToList())
             {
@@ -59,6 +61,7 @@ namespace Civ
                 yield return null;
                 p.Interact(interactor);
                 yield return null;
+                if (ItemShowcase.Busy && !cardShot) { cardShot = true; yield return new WaitForSecondsRealtime(0.7f); yield return Snap("item_card"); }
             }
             var inv = interactor.Inventory;
             Debug.Log($"[AUTOTEST] inventory stick={inv.Count(ItemIds.Stick)} grass={inv.Count(ItemIds.Grass)} stone={inv.Count(ItemIds.Stone)} step={quest.CurrentStep}");
@@ -108,13 +111,19 @@ namespace Civ
                 if (Time.time - t0 > 120f) { Fail("EP0 intro never finished"); yield break; }
                 yield return null;
             }
-            Debug.Log($"[AUTOTEST] EP0 intro done — lowest body point during get-up {lowest * 100f:F1}cm above ground (at t={lowestAt:F2}); standing sole {dir.player.LowestAboveGround() * 100f:F1}cm");
+            Debug.Log($"[AUTOTEST] EP0 intro done: lowest body point during get-up {lowest * 100f:F1}cm above ground (at t={lowestAt:F2}); standing sole {dir.player.LowestAboveGround() * 100f:F1}cm");
             if (lowest < -0.01f) Fail("body went through the ground while getting up");
             yield return new WaitForSecondsRealtime(0.5f);
             yield return Snap("ep0_3_explore");
 
             var pois = FindObjectsByType<Examine>(FindObjectsSortMode.None);
             if (pois.Length < dir.examineGoal) { Fail("not enough points of interest: " + pois.Length); yield break; }
+            var markPoi = System.Array.Find(pois, x => x.IsAvailable && !string.IsNullOrEmpty(x.label)) ?? pois[0];
+            Teleport(cc, markPoi.transform.position + new Vector3(-Mathf.Sign(markPoi.transform.position.x) * 2.2f, 0f, -1.4f));
+            cc.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(markPoi.transform.position - cc.transform.position, Vector3.up));
+            yield return new WaitForSecondsRealtime(1f);
+            if (interactor.Current == null) Debug.Log("[AUTOTEST] marker shot: nothing targeted");
+            yield return Snap("ep0_marker");
             foreach (var e in pois)
             {
                 Teleport(cc, e.transform.position + new Vector3(-Mathf.Sign(e.transform.position.x) * 1.6f, 0f, 0f));
@@ -139,6 +148,10 @@ namespace Civ
 
             pack.Interact(interactor);
             yield return null;
+            yield return WaitFor(() => ItemShowcase.Busy, 20f, "backpack card");
+            if (failed) yield break;
+            yield return new WaitForSecondsRealtime(0.7f);
+            yield return Snap("ep0_item_backpack");
             if (dir.player.backpackGear && !dir.player.backpackGear.activeSelf) { Fail("backpack not equipped"); yield break; }
             yield return WaitFor(() => dir.CurrentStage == EP0Director.Stage.GoMart && !dir.Busy, 90f, "backpack scene");
             if (failed) yield break;
@@ -182,6 +195,13 @@ namespace Civ
             }
             if (dir.CurrentStage != EP0Director.Stage.Drawer) { Fail("expected Drawer stage"); yield break; }
             if (interactor.Inventory.Count(ItemIds.Salt) != 1 || interactor.Inventory.Count(ItemIds.Knife) != 1) { Fail("salt/knife not in inventory"); yield break; }
+            if (!interactor.Inventory.HasBag) { Fail("bag flag not set"); yield break; }
+            dir.hud.SetBagOpen(true);
+            yield return new WaitForSecondsRealtime(0.4f);
+            if (!UIState.Modal) { Fail("bag window did not open"); yield break; }
+            yield return Snap("ep0_bag");
+            dir.hud.SetBagOpen(false);
+            yield return new WaitForSecondsRealtime(0.3f);
 
             var drawer = stories.First(x => x.id == "drawer");
             Teleport(cc, drawer.transform.position + Vector3.forward * 1f);

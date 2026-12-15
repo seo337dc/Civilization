@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Civ
 {
     /// <summary>The old backpack on the shop counter. Picking it up fires <see cref="PickedUp"/>.</summary>
-    public class BackpackPickup : MonoBehaviour, IInteractable
+    public class BackpackPickup : MonoBehaviour, IInteractable, IMarked
     {
         public static event Action<BackpackPickup> PickedUp;
 
@@ -18,7 +18,9 @@ namespace Civ
         void OnEnable() => Interactables.Register(this);
         void OnDisable() => Interactables.Unregister(this);
 
-        public string GetPrompt(Interactor who) => "가방 줍기";
+        public string GetPrompt(Interactor who) => "줍기";
+        public string Label => "낡은 배낭";
+        public Vector3 MarkerPoint => transform.position + Vector3.up * 0.65f;
         public bool CanUse(Interactor who) => !taken;
         public void SetHoldProgress(float t) { }
 

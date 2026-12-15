@@ -15,7 +15,7 @@ namespace Civ
 
         void Update()
         {
-            var best = InputEnabled ? FindBest() : null;
+            var best = InputEnabled && !UIState.Modal ? FindBest() : null;
             if (best != Current)
             {
                 Current?.SetHoldProgress(0f);

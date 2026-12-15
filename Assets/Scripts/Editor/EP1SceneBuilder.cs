@@ -26,7 +26,7 @@ namespace CivEditor
 
         static System.Random rng;
         static bool makeStatic = true;
-        /// <summary>EP.0 layout: leaves the right-hand lot z 98–122 empty for the supermarket.</summary>
+        /// <summary>EP.0 layout: leaves the right-hand lot z 98-122 empty for the supermarket.</summary>
         static bool ep0Layout;
 
         static Material mAsphalt, mSidewalk, mDirt, mLine, mCrack, mWindow, mMoss, mMossDark, mGrass, mGrassDry, mVine,
@@ -447,6 +447,7 @@ namespace CivEditor
             CreateCityMaterials();
             CreateRoadMaterials();
             CreatePropMaterials();
+            CreateDebrisMaterials();
 
             var soft = SoftTexture();
             pFire = ParticleMat("FireParticle", soft, new Color(1f, 0.55f, 0.2f, 1f), true);
@@ -774,6 +775,12 @@ namespace CivEditor
             }
             for (int i = 0; i < 8; i++)
                 Rubble(g, new Vector3(R(-5f, 5f), 0f, R(8f, 120f)), R(0.4f, 1f), rng.Next(2, 6), 0.15f, 0.5f);
+            // litter blown against the kerbs and building bases
+            for (int i = 0; i < 18; i++)
+            {
+                float lx = (Chance(0.5f) ? -1f : 1f) * R(6.9f, 9.6f);
+                Litter(g, new Vector3(lx, GroundY(lx), R(-8f, 124f)), R(0.4f, 0.9f), rng.Next(3, 8));
+            }
             Rubble(g, new Vector3(0f, 0f, 127f), 11f, 70, 0.8f, 3.5f);
             Rubble(g, new Vector3(0f, 0f, -17f), 11f, 60, 0.8f, 3f);
 
@@ -782,19 +789,6 @@ namespace CivEditor
             Box("FallenSign", g, new Vector3(-4.5f, 0.12f, 27f), new Vector3(2.6f, 0.08f, 1.2f), mRust, new Vector3(4f, 25f, 3f), false);
         }
 
-
-        static void Rubble(Transform parent, Vector3 center, float radius, int count, float minSize, float maxSize)
-        {
-            var g = Group("Rubble", parent);
-            g.localPosition = center;
-            for (int i = 0; i < count; i++)
-            {
-                float s = R(minSize, maxSize);
-                var p = new Vector3(R(-radius, radius), s * R(0.2f, 0.45f), R(-radius * 0.6f, radius * 0.6f));
-                Box("Debris", g, p, new Vector3(s * R(0.6f, 1.4f), s * R(0.4f, 0.9f), s * R(0.6f, 1.4f)),
-                    mConcrete[rng.Next(mConcrete.Length)], new Vector3(R(-25f, 25f), R(0f, 360f), R(-25f, 25f)), s > 0.7f);
-            }
-        }
 
         // ============================================================ vegetation
 
@@ -899,9 +893,6 @@ namespace CivEditor
             var marker = new GameObject("Marker").transform;
             marker.SetParent(t, false);
             Cyl("OldAsh", marker, new Vector3(0f, 0.04f, 0f), new Vector3(1.1f, 0.005f, 1.1f), mAsh, null, false);
-            var glint = Sphere("Glint", marker, new Vector3(0f, 0.9f, 0f), Vector3.one * 0.18f, mGlint, null, false);
-            glint.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-            glint.AddComponent<GlintBob>();
 
             var built = new GameObject("Built").transform;
             built.SetParent(t, false);
@@ -1060,9 +1051,6 @@ namespace CivEditor
                     Sphere("Stone", t, new Vector3(0f, 0.09f, 0f), new Vector3(0.32f, 0.19f, 0.27f), mStone, null, false);
                     break;
             }
-            var glint = Sphere("Glint", t, new Vector3(0f, 0.65f, 0f), Vector3.one * 0.14f, mGlint, null, false);
-            glint.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-            glint.AddComponent<GlintBob>();
             var p = go.AddComponent<Pickup>();
             p.itemId = id;
         }
@@ -1161,6 +1149,7 @@ namespace CivEditor
             dir.firePit = fire;
             dir.sound = sound;
             quest.director = dir;
+            BuildItemStage(sys, player, hud);
         }
 
         static void ConfigurePlayerSettings()

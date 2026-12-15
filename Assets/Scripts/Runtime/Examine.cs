@@ -7,9 +7,11 @@ namespace Civ
     /// A point of interest / story interaction (E, optionally held). Fires <see cref="Examined"/> once.
     /// Plain ones just speak their <see cref="lines"/>; ones with an <see cref="id"/> are scripted by the director.
     /// </summary>
-    public class Examine : MonoBehaviour, IInteractable
+    public class Examine : MonoBehaviour, IInteractable, IMarked
     {
         public string id;
+        [Tooltip("Name shown on the marker over the object.")]
+        public string label;
         public string prompt = "살펴보기";
         [TextArea] public string[] lines;
         public GameObject glint;
@@ -33,8 +35,24 @@ namespace Civ
         void OnEnable() => Interactables.Register(this);
         void OnDisable() => Interactables.Unregister(this);
 
+        Transform markParent;
+        Vector3 markLocal;
+        bool markFromGlint;
+
+        public string Label => label;
+        /// <summary>Where the glint sits (its rest position, ignoring the bob), else a bit above the focus point.</summary>
+        public Vector3 MarkerPoint => markFromGlint
+            ? (markParent ? markParent.TransformPoint(markLocal) : markLocal)
+            : Position + Vector3.up * 0.8f;
+
         void Start()
         {
+            if (glint)
+            {
+                markFromGlint = true;
+                markParent = glint.transform.parent;
+                markLocal = glint.transform.localPosition;
+            }
             if (glint) glint.SetActive(!locked && !Done);
             if (showOnUse != null) foreach (var g in showOnUse) if (g) g.SetActive(false);
         }

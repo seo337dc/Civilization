@@ -35,6 +35,7 @@ namespace Civ
                 RenderSettings.skybox = sky;
                 if (sky.HasProperty("_Exposure")) skyExposure0 = sky.GetFloat("_Exposure");
             }
+            if (interactor && interactor.Inventory) interactor.Inventory.HasBag = true; // EP.1 picks up where EP.0 ended: the bag is already on his back
             ApplyLighting();
             StartCoroutine(Intro());
         }
@@ -107,7 +108,7 @@ namespace Civ
             yield return hud.FadeTo(1f, 3f);
             yield return hud.ShowTitle("EP.1", "첫 번째 불", 2f);
             yield return new WaitForSeconds(2.5f);
-            yield return hud.ShowFooter("다음 이야기 — EP.2\n\n<size=22><color=#9a9a9a>R  다시 하기        Esc  종료</color></size>");
+            yield return hud.ShowFooter("다음 이야기 · EP.2\n\n<size=22><color=#9a9a9a>R  다시 하기        Esc  종료</color></size>");
             canRestart = true;
         }
 

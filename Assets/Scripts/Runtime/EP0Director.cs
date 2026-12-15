@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 namespace Civ
 {
     /// <summary>
-    /// EP.0 "깨어남" — the survivor wakes alone in a city fifty years dead, finds a backpack,
+    /// EP.0 "깨어남": the survivor wakes alone in a city fifty years dead, finds a backpack,
     /// searches a ruined supermarket for food (finds only salt and a knife), loses track of time
     /// and has to run out as the sun goes down. Leads into EP.1 "첫 번째 불".
     /// </summary>
@@ -299,6 +299,8 @@ namespace Civ
             hud.ClearQueue();
             hud.SetObjective(null, null);
             player.SetBackpack(true);
+            interactor.Inventory.HasBag = true;
+            yield return ItemShowcase.Present(ItemIds.Backpack);
 
             Transform pt = player.transform;
             cam.cinematic = true;
@@ -314,7 +316,7 @@ namespace Civ
             player.HeadYaw = 0f;
             yield return ToFollowCamera(1.6f);
             SetInputs(true);
-            hud.SetObjective("밖으로 나가 보자", "먹을 것을 찾아야 한다");
+            hud.SetObjective("밖으로 나가 보자", "먹을 것을 찾아야 한다\n<size=22><color=#c9c9c9>I 키를 누르면 가방이 열린다</color></size>");
             Busy = false;
 
             // wait until he steps back out onto the street, then show the sign
@@ -462,7 +464,7 @@ namespace Civ
             Face(e.transform.position);
             yield return Line("틀어진 합판 문 안쪽에… 두꺼운 유리병 하나.", 3.2f);
             yield return Line("먼지를 닦아내자 하얀 알갱이가 비친다.", 3.2f);
-            yield return Line("'정제염 — 식용 소금'. 금도 안 갔고, 뚜껑도 단단히 닫혀 있어.", 3.8f);
+            yield return Line("'식용 정제염'. 금도 안 갔고, 뚜껑도 단단히 닫혀 있어.", 3.8f);
             yield return Line(N("소금은 썩지 않는다. 습기만 피하면 몇백 년도 간다."), 4.4f);
             yield return Line(N("오늘 처음 건진 멀쩡한 물건이다."), 3.2f);
             yield return Line("…정작 뿌려 먹을 고기 한 점 없지만.", 2.8f);
@@ -474,7 +476,7 @@ namespace Civ
             yield return Kneel(false);
             player.GetUp = -1f;
             interactor.Inventory.Add(ItemIds.Salt, 1);
-            hud.ShowHint("획득 — 소금 병", 3f);
+            yield return ItemShowcase.WaitIdle();
             SetInputs(true);
             KeyFound();
         }
@@ -489,7 +491,7 @@ namespace Civ
             yield return Line(N("맨손으론 못 꺾던 나무도 벨 수 있다. 덫도, 덩굴 밧줄도."), 4.4f);
             yield return Line("배는 못 채워도, 이거면 며칠은 버티겠다.", 3.2f);
             interactor.Inventory.Add(ItemIds.Knife, 1);
-            hud.ShowHint("획득 — 주방칼", 3f);
+            yield return ItemShowcase.WaitIdle();
             SetInputs(true);
             KeyFound();
         }
@@ -513,7 +515,7 @@ namespace Civ
             yield return Line("나가야 해. 지금 당장.", 2.2f);
             CurrentStage = Stage.Escape;
             SetInputs(true);
-            hud.SetObjective("<color=#ff7a5a>해가 진다</color>", "마트 밖으로 나가자 — Shift 달리기");
+            hud.SetObjective("<color=#ff7a5a>해가 진다</color>", "마트 밖으로 나가자 (Shift 달리기)");
         }
 
         void ApplySunset()
@@ -577,7 +579,7 @@ namespace Civ
             yield return new WaitForSeconds(2f);
             bool hasNext = SceneManager.GetActiveScene().buildIndex + 1 < SceneManager.sceneCountInBuildSettings;
             string keys = (hasNext ? "Enter  EP.1 첫 번째 불        " : "") + "R  다시 하기        Esc  종료";
-            yield return hud.ShowFooter($"다음 이야기 — EP.1 첫 번째 불\n\n<size=22><color=#9a9a9a>{keys}</color></size>");
+            yield return hud.ShowFooter($"다음 이야기 · EP.1 첫 번째 불\n\n<size=22><color=#9a9a9a>{keys}</color></size>");
             canLeave = true;
             Finished = true;
         }

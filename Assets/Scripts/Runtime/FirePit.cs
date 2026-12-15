@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Civ
 {
-    public class FirePit : MonoBehaviour, IInteractable
+    public class FirePit : MonoBehaviour, IInteractable, IMarked
     {
         public enum State { Empty, Built, Lit }
 
@@ -51,13 +51,16 @@ namespace Civ
             _ => false,
         };
 
+        public string Label => "모닥불 자리";
+        public Vector3 MarkerPoint => transform.position + Vector3.up * 1.0f;
+
         public string GetPrompt(Interactor who)
         {
             if (CurrentState == State.Built) return "길게 눌러 나무 비비기";
             if (CurrentState != State.Empty) return "";
-            if (CanUse(who)) return "모닥불 자리 만들기";
+            if (CanUse(who)) return "돌을 두르고 나뭇가지 쌓기";
             var inv = who.Inventory;
-            return $"모닥불 자리 — 재료가 부족하다  (나뭇가지 {inv.Count(ItemIds.Stick)}/{needSticks} · " +
+            return $"재료가 모자란다\n(나뭇가지 {inv.Count(ItemIds.Stick)}/{needSticks} · " +
                    $"마른 풀 {inv.Count(ItemIds.Grass)}/{needGrass} · 돌 {inv.Count(ItemIds.Stone)}/{needStones})";
         }
 

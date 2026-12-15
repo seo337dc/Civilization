@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace CivEditor
 {
     /// <summary>
-    /// Ruined, overgrown city blocks in the look of the 문명 shorts: old 4–7 storey brick / plaster / stone buildings with
+    /// Ruined, overgrown city blocks in the look of the 문명 shorts: old 4-7 storey brick / plaster / stone buildings with
     /// cornices, deep window openings, shopfronts with hanging signs, fire escapes, balconies, collapsed tops and ivy.
     /// Textures (brick, plaster, stone, ivy) are generated here; every building is merged into one mesh per material.
     /// </summary>
@@ -525,7 +525,7 @@ namespace CivEditor
             int floors = Mathf.Clamp(Mathf.RoundToInt((targetH - groundH) / floorH), 2, 11);
             float fullH = groundH + floors * floorH + 0.9f;
 
-            // ---- roofline: columns along the facade, some knocked down by 1–3 floors (ruined top)
+            // ---- roofline: columns along the facade, some knocked down by 1-3 floors (ruined top)
             int cols = Mathf.Max(2, Mathf.RoundToInt(len / R(2.5f, 4f)));
             float cw = len / cols;
             var tops = new float[cols];
