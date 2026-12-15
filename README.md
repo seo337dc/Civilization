@@ -22,6 +22,7 @@
 | Shift | 달리기 |
 | Space | 점프 |
 | E | 살펴보기, 줍기 (길게 누르면 나무 비비기) |
+| I | 가방 열기 (배낭을 주운 뒤) |
 | F | 열어 보기 (통조림 장면) |
 | Esc | 커서 해제 |
 
@@ -56,6 +57,8 @@ Assets/
     Runtime/   게임 코드 (플레이어, 카메라, 에피소드 진행, HUD, 퀘스트)
     Editor/    씬 빌더
       EP0SceneBuilder.cs, EP0MartBuilder.cs   EP.0 거리, 가게, 대형마트
+      InteriorBuilder.cs                      가게 외관과 실내, 잔해, 박스, 쓰레기
+      ItemStageBuilder.cs                     아이템 획득 카드에 쓰는 모델
       EP1SceneBuilder.cs                      공통 재질, EP.1 씬, 빌드 메뉴
       CityBuilder.cs                          폐건물 (벽돌, 회반죽, 창문, 비상계단, 담쟁이)
       RoadBuilder.cs                          아스팔트, 보도, 연석, 무너진 고가도로
