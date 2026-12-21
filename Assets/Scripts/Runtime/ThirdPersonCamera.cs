@@ -16,6 +16,10 @@ namespace Civ
         public bool cinematic;
         public Vector3 cinePos;
         public Quaternion cineRot = Quaternion.identity;
+        [Tooltip("How fast the camera eases into the cinematic pose.")]
+        public float cineLerp = 0.9f;
+        [Tooltip("Keep the cursor locked during the cinematic (close-up mini games read the mouse).")]
+        public bool cineLockCursor;
 
         float currentDist;
         bool cursorWanted = true;
@@ -29,8 +33,8 @@ namespace Civ
 
             if (cinematic)
             {
-                transform.position = Vector3.Lerp(transform.position, cinePos, Time.deltaTime * 0.9f);
-                transform.rotation = Quaternion.Slerp(transform.rotation, cineRot, Time.deltaTime * 0.9f);
+                transform.position = Vector3.Lerp(transform.position, cinePos, Time.deltaTime * cineLerp);
+                transform.rotation = Quaternion.Slerp(transform.rotation, cineRot, Time.deltaTime * cineLerp);
                 return;
             }
 
@@ -60,7 +64,7 @@ namespace Civ
             var m = Mouse.current;
             if (kb != null && kb.escapeKey.wasPressedThisFrame && !UIState.Modal && UIState.ClosedFrame != Time.frameCount) cursorWanted = false;
             if (m != null && m.leftButton.wasPressedThisFrame && !UIState.Modal) cursorWanted = true;
-            bool lockIt = cursorWanted && !cinematic && !UIState.Modal;
+            bool lockIt = cursorWanted && (!cinematic || cineLockCursor) && !UIState.Modal;
             Cursor.lockState = lockIt ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !lockIt;
         }

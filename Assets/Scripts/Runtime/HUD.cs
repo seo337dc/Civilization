@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Civ
 {
     /// <summary>Builds the whole UI at runtime (subtitles, objective, prompt, warmth, fades, title card).</summary>
-    public class HUD : MonoBehaviour
+    public partial class HUD : MonoBehaviour
     {
         public Interactor interactor;
         public Warmth warmth;
@@ -92,6 +92,8 @@ namespace Civ
 
             BuildBag(root);
             BuildCard(root);
+            BuildScene(root);
+            BuildJournal(root);
 
             // fade overlay + title card on top
             fade = MakeImage("Fade", root, Color.black);
@@ -163,6 +165,7 @@ namespace Civ
         {
             UpdateMarkers();
             UpdateBag();
+            UpdateJournal();
             UpdateWarmth();
         }
 
@@ -597,7 +600,7 @@ namespace Civ
         void UpdateBag()
         {
             var inv = interactor ? interactor.Inventory : null;
-            bool canOpen = inv && inv.HasBag && interactor.InputEnabled && interactor.isActiveAndEnabled && !ItemShowcase.Busy;
+            bool canOpen = inv && inv.HasBag && interactor.InputEnabled && interactor.isActiveAndEnabled && !ItemShowcase.Busy && !journalOpen;
             bagPillGroup.alpha = Mathf.MoveTowards(bagPillGroup.alpha, canOpen && !bagOpen ? 1f : 0f, Time.deltaTime * 3f);
 
             var kb = UnityEngine.InputSystem.Keyboard.current;
@@ -630,7 +633,7 @@ namespace Civ
             if (bagSel != prev || Time.frameCount % 15 == 0) RefreshBag();
         }
 
-        void OnDestroy() { if (bagOpen) UIState.Modal = false; }
+        void OnDestroy() { if (bagOpen || journalOpen) UIState.Modal = false; }
 
         // procedural item icons (drawn once, cached)
         static Sprite Icon(string id)
@@ -745,7 +748,7 @@ namespace Civ
         RectTransform cardRoot, cardView;
         CanvasGroup cardGroup;
         RawImage cardImage;
-        Text cardName, cardDesc;
+        Text cardName, cardDesc, cardHeader;
         Image cardGlow;
 
         void BuildCard(Transform root)
@@ -760,7 +763,7 @@ namespace Civ
             var dim = MakeImage("Dim", cardRoot, new Color(0f, 0f, 0f, 0.72f));
             Stretch(dim.rectTransform);
 
-            var header = MakeText("Header", cardRoot, 26, TextAnchor.MiddleCenter, new Color(1f, 0.82f, 0.55f));
+            var header = cardHeader = MakeText("Header", cardRoot, 26, TextAnchor.MiddleCenter, new Color(1f, 0.82f, 0.55f));
             header.text = "새로 얻은 물건";
             Place(header.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 428), new Vector2(800, 40));
 
@@ -802,6 +805,7 @@ namespace Civ
         public IEnumerator ShowItemCard(string id, Texture view)
         {
             cardImage.texture = view;
+            cardHeader.text = ItemIds.Header(id);
             cardName.text = ItemIds.DisplayName(id);
             cardDesc.text = ItemIds.Describe(id);
             cardRoot.gameObject.SetActive(true);
@@ -839,9 +843,14 @@ namespace Civ
 
         // ---------------------------------------------------------------- API
 
+        /// <summary>How long a line stays up, as a share of the duration the script asks for (lower reads faster).</summary>
+        public static float TextPace = 0.78f;
+
         public void Say(string text, float duration = 3.5f)
         {
             queue.Enqueue((text, duration));
+            transcript.Add(text);
+            if (transcript.Count > 24) transcript.RemoveAt(0);
             if (!speaking) StartCoroutine(RunQueue());
         }
 
@@ -861,9 +870,9 @@ namespace Civ
             {
                 var (text, dur) = queue.Dequeue();
                 subtitle.text = text;
-                yield return Fade(subtitleGroup, 1f, 0.4f);
-                yield return new WaitForSeconds(dur);
-                yield return Fade(subtitleGroup, 0f, 0.4f);
+                yield return Fade(subtitleGroup, 1f, 0.3f);
+                yield return new WaitForSeconds(dur * TextPace);
+                yield return Fade(subtitleGroup, 0f, 0.3f);
             }
             speaking = false;
         }

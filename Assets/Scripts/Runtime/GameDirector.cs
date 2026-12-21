@@ -58,6 +58,7 @@ namespace Civ
             yield return hud.SayAndWait("도시는 침묵했고, 사람들은 사라졌습니다.", 3.5f);
             yield return hud.SayAndWait("남은 건… 나 하나.", 3f);
             yield return hud.SayAndWait("해가 지기 전에, 불을 피워야 한다.", 3.5f);
+            hud.BeginTranscript();
 
             SetInputs(true);
             warmth.Paused = false;

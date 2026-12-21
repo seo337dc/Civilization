@@ -25,6 +25,7 @@ namespace Civ
         {
             Time.timeScale = 4f;
             ItemShowcase.AutoClose = true;
+            PaperCut.Auto = true;
             if (Environment.GetCommandLineArgs().Contains("-civ-ep1") && SceneManager.GetActiveScene().buildIndex == 0)
             {
                 SceneManager.LoadScene(1);
@@ -66,6 +67,10 @@ namespace Civ
             var inv = interactor.Inventory;
             Debug.Log($"[AUTOTEST] inventory stick={inv.Count(ItemIds.Stick)} grass={inv.Count(ItemIds.Grass)} stone={inv.Count(ItemIds.Stone)} step={quest.CurrentStep}");
             if (quest.CurrentStep != QuestManager.Step.Build) { Fail("expected Build step"); yield break; }
+            yield return WaitFor(() => !ItemShowcase.Busy, 30f, "item cards");
+            if (failed) yield break;
+            foreach (var id in new[] { ItemIds.Stick, ItemIds.Grass, ItemIds.Stone })
+                if (!Journal.Has("item_" + id)) { Fail("no record page for " + id); yield break; }
 
             Teleport(cc, fire.transform.position + Vector3.right * 1.5f);
             yield return null;
@@ -172,7 +177,7 @@ namespace Civ
             yield return Snap("ep0_8_mart");
 
             var stories = FindObjectsByType<Examine>(FindObjectsSortMode.None).Where(e => !string.IsNullOrEmpty(e.id)).ToList();
-            foreach (var id in new[] { "showcase", "snack", "grain", "cans", "salt", "knife" })
+            foreach (var id in new[] { "showcase", "snack", "grain", "cans", "salt", "knife", "paper" })
             {
                 var e = stories.FirstOrDefault(x => x.id == id);
                 if (!e) { Fail("missing story point " + id); yield break; }
@@ -184,10 +189,43 @@ namespace Civ
                 yield return null;
                 if (id == "cans")
                 {
+                    yield return WaitFor(() => ItemShowcase.Busy, 60f, "can card");
+                    if (failed) yield break;
+                    yield return new WaitForSecondsRealtime(0.7f);
+                    yield return Snap("ep0_can_card");
                     yield return WaitFor(() => dir.AwaitingChoice, 60f, "can choice");
                     if (failed) yield break;
                     yield return Snap("ep0_9_cans");
                     dir.Choose(true);
+                }
+                if (id == "snack")
+                {
+                    yield return WaitFor(() => ItemShowcase.Busy, 30f, "snack card");
+                    if (failed) yield break;
+                    yield return new WaitForSecondsRealtime(0.7f);
+                    yield return Snap("ep0_snack_card");
+                    yield return WaitFor(() => Journal.Has("item_snack"), 60f, "snack record");
+                    if (failed) yield break;
+                    yield return Snap("ep0_snack_after");
+                    if (!Journal.Entries.Find(x => x.id == "item_snack").picture) { Fail("snack record has no picture"); yield break; }
+                    if (!System.IO.File.Exists(System.IO.Path.Combine(Journal.Folder, "records.json"))) { Fail("records.json not written"); yield break; }
+                }
+                if (id == "knife")
+                {
+                    yield return WaitFor(() => !dir.Busy, 90f, "knife");
+                    if (failed) yield break;
+                    yield return Snap("ep0_knife_taken");
+                }
+                if (id == "paper")
+                {
+                    if (!dir.paperCut) { Fail("paper cut not wired"); yield break; }
+                    yield return WaitFor(() => dir.paperCut.Progress > 0.5f, 60f, "paper cut start");
+                    if (failed) yield break;
+                    yield return Snap("ep0_paper_cutting");
+                    yield return WaitFor(() => dir.paperCut.Progress >= 1f, 30f, "paper cut end");
+                    if (failed) yield break;
+                    yield return new WaitForSecondsRealtime(1.2f);
+                    yield return Snap("ep0_paper_cut");
                 }
                 yield return WaitFor(() => !dir.Busy, 90f, id);
                 if (failed) yield break;
@@ -202,6 +240,25 @@ namespace Civ
             yield return Snap("ep0_bag");
             dir.hud.SetBagOpen(false);
             yield return new WaitForSecondsRealtime(0.3f);
+            if (interactor.Inventory.Count(ItemIds.Can) != 0) { Fail("the rotten can went into the bag"); yield break; }
+            foreach (var id in new[] { ItemIds.Backpack, ItemIds.Can, ItemIds.Salt, ItemIds.Knife })
+                if (!Journal.Has("item_" + id)) { Fail("no record page for " + id); yield break; }
+            dir.hud.SetJournalOpen(true);
+            yield return new WaitForSecondsRealtime(0.4f);
+            if (!dir.hud.JournalOpen) { Fail("journal window did not open"); yield break; }
+            yield return Snap("ep0_journal");
+            dir.hud.ShowJournalPage("item_salt");
+            yield return new WaitForSecondsRealtime(0.2f);
+            yield return Snap("ep0_journal_salt");
+            dir.hud.ShowJournalPage("item_snack");
+            yield return new WaitForSecondsRealtime(0.2f);
+            yield return Snap("ep0_journal_snack");
+            dir.hud.ShowJournalPage("item_can");
+            yield return new WaitForSecondsRealtime(0.2f);
+            yield return Snap("ep0_journal_can");
+            dir.hud.SetJournalOpen(false);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[AUTOTEST] records saved to " + Journal.Folder);
 
             var drawer = stories.First(x => x.id == "drawer");
             Teleport(cc, drawer.transform.position + Vector3.forward * 1f);

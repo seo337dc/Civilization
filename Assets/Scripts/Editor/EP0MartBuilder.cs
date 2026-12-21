@@ -14,13 +14,15 @@ namespace CivEditor
         const float MartHoleHalf = 1.4f;
 
         static Material mSignText;
-        static Material mTile, mSignRed, mFoil, mShowDark, mSack, mPlasticA, mPlasticB;
+        static Material mTile, mSignRed, mShowDark, mSack, mPlasticA, mPlasticB;
 
         public class MartRefs
         {
             public GameObject entranceGlint;
             public List<Light> lights = new();
             public List<Renderer> beams = new();
+            public PaperCut paperCut;
+            public SnackBagScene snack;
         }
 
         static MartRefs BuildMart(Transform env)
@@ -28,7 +30,6 @@ namespace CivEditor
             var refs = new MartRefs();
             mTile = Mat("MartTile", new Color(0.4f, 0.39f, 0.36f), 0.18f);
             mSignRed = Mat("MartSign", new Color(0.42f, 0.14f, 0.11f), 0.1f);
-            mFoil = Mat("ChipFoil", new Color(0.75f, 0.25f, 0.16f), 0.7f, 0.6f);
             mShowDark = Mat("ShowcaseDark", new Color(0.07f, 0.07f, 0.075f), 0.4f);
             mSack = Mat("RotSack", new Color(0.3f, 0.28f, 0.25f), 0.02f);
             mPlasticA = Mat("PlasticBlue", new Color(0.2f, 0.32f, 0.45f), 0.3f);
@@ -206,12 +207,7 @@ namespace CivEditor
             AddStory(showRoot, "showcase", "살펴보기", 2.6f, 0f, new Vector3(0.3f, 1.9f, 0f), null, null).label = "냉장 쇼케이스";
 
             // ---------------------------------------------------------- snack aisle: one bag left hanging
-            var snackRoot = new GameObject("ChipBag_POI");
-            snackRoot.transform.SetParent(g, false);
-            snackRoot.transform.position = new Vector3(18.7f, 0f, 113.9f);
-            Box("ChipBag", snackRoot.transform, new Vector3(0.1f, 1.32f, 0f), new Vector3(0.05f, 0.34f, 0.25f), mFoil, new Vector3(0f, 0f, 12f), false);
-            Box("ChipPrint", snackRoot.transform, new Vector3(0.07f, 1.32f, 0f), new Vector3(0.01f, 0.14f, 0.16f), mPlasticB, new Vector3(0f, 0f, 12f), false);
-            AddStory(snackRoot, "snack", "봉지 집기", 2.2f, 0f, new Vector3(-0.1f, 1.95f, 0f), null, null).label = "과자 진열대";
+            refs.snack = SnackPoi(g);
 
             // ---------------------------------------------------------- grain corner: rotten pallets
             for (int i = 0; i < 3; i++)
@@ -259,9 +255,7 @@ namespace CivEditor
             var knifeRoot = new GameObject("Knife_POI");
             knifeRoot.transform.SetParent(g, false);
             knifeRoot.transform.position = new Vector3(21.4f, 0f, 119.4f);
-            var pack = Box("KnifePack", knifeRoot.transform, new Vector3(0f, 0.07f, 0f), new Vector3(0.12f, 0.04f, 0.36f), mLens, new Vector3(0f, 30f, 0f), false);
-            Box("Blade", pack.transform, new Vector3(0f, 0.6f, 0.15f), new Vector3(0.35f, 0.3f, 0.55f), mMetal, null, false);
-            Box("Handle", pack.transform, new Vector3(0f, 0.6f, -0.3f), new Vector3(0.45f, 0.5f, 0.35f), mMetalDark, null, false);
+            var pack = KnifePack(knifeRoot.transform);
             AddStory(knifeRoot, "knife", "꺼내기", 2.2f, 0.8f, new Vector3(0f, 0.9f, 0f), new[] { pack }, null).label = "주방칼";
 
             // ---------------------------------------------------------- storage door (back right)
@@ -318,6 +312,7 @@ namespace CivEditor
             refs.entranceGlint = Glint(null, new Vector3(MX0 - 0.4f, 2.6f, 107.5f), 0.22f);
             refs.entranceGlint.name = "MartGlint";
             refs.entranceGlint.AddComponent<Waypoint>().label = "대형마트";
+            refs.paperCut = PaperPoi(g);
             makeStatic = true;
             MergeGroup(shell, "MartShell");
             return refs;

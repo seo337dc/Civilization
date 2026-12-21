@@ -34,6 +34,8 @@ namespace CivEditor
             Shot(cam, new Vector3(-2f, 1.8f, 96f), new Vector3(10.5f, 5f, 112f), "Builds/Screens/mart_0_front.png");
             Shot(cam, new Vector3(12f, 1.7f, 107.5f), new Vector3(26f, 1.4f, 112f), "Builds/Screens/mart_1_inside.png");
             Shot(cam, new Vector3(30f, 1.7f, 120f), new Vector3(18f, 1.2f, 104f), "Builds/Screens/mart_2_inside2.png");
+            Shot(cam, new Vector3(21.7f, 0.75f, 118.7f), new Vector3(21.4f, 0.05f, 119.4f), "Builds/Screens/mart_3_knife.png");
+            Shot(cam, new Vector3(22.2f, 1.5f, 117.9f), new Vector3(23.3f, 0.45f, 119.3f), "Builds/Screens/mart_4_paper.png");
             Shot(cam, new Vector3(-1f, 1.4f, 8f), new Vector3(4f, 0.3f, 16f), "Builds/Screens/street_rubble.png");
             Debug.Log("[Civ] shop shots");
         }

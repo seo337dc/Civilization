@@ -87,6 +87,31 @@ namespace Civ
             while (Busy) yield return null;
         }
 
+        // ------------------------------------------------------------ the record
+        // Every first find also becomes a page in the record: the picture of the model as the card shows it, and
+        // the lines spoken around it (HUD keeps them since the scene began). When the lines come after the card
+        // (the backpack), the director defers the page and calls RecordNow once they have been said.
+
+        readonly HashSet<string> deferred = new();
+        readonly Dictionary<string, Texture2D> pending = new();
+
+        public static void DeferRecord(string id) { if (Instance) Instance.deferred.Add(id); }
+
+        public static void RecordNow(string id)
+        {
+            if (!Instance || !Instance.pending.TryGetValue(id, out var pic)) return;
+            Instance.pending.Remove(id);
+            Instance.deferred.Remove(id);
+            Instance.Record(id, pic);
+        }
+
+        void Record(string id, Texture2D picture)
+        {
+            var lines = hud ? hud.TakeTranscript() : new List<string>();
+            lines.Add($"<color=#a8a8a8>{ItemIds.Describe(id)}</color>");
+            Journal.Add("item_" + id, ItemIds.DisplayName(id), ItemIds.Header(id), lines, picture);
+        }
+
         IEnumerator Run()
         {
             running = true;
@@ -105,9 +130,14 @@ namespace Civ
                 item.gameObject.SetActive(true);
                 Frame(item);
                 yaw = -25f; pitch = 0f; spin = 0f;
+                pivot.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                var picture = Journal.Capture(stageCam);
+                stageCam.targetTexture = rt;
                 stageCam.enabled = true;
                 yield return hud.ShowItemCard(id, rt);
                 item.gameObject.SetActive(false);
+                if (deferred.Contains(id)) pending[id] = picture;
+                else Record(id, picture);
             }
             stageCam.enabled = false;
             UIState.Modal = false;

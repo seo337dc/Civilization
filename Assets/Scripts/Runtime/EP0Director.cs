@@ -31,6 +31,8 @@ namespace Civ
         public Vector2 martMax = new(33.7f, 121.7f);
         public Light[] martLights;
         public Renderer[] martBeams;
+        public PaperCut paperCut;
+        public SnackBagScene snackScene;
 
         [Header("Flow")]
         public int examineGoal = 2;
@@ -44,7 +46,8 @@ namespace Civ
         public int KeyFinds { get; private set; }
 
         bool canLeave, choiceOpen, choiceMade;
-        Examine drawer, storage;
+        Examine drawer, storage, paper;
+        bool paperPending;
         float sunset;          // 0 morning … 1 deep red dusk
         bool sunsetRunning;
         Color[] lightColor0;
@@ -80,6 +83,7 @@ namespace Civ
                 e.SetLocked(true);
                 if (e.id == "drawer") drawer = e;
                 if (e.id == "storage") storage = e;
+                if (e.id == "paper") paper = e;
             }
 
             if (martLights != null)
@@ -224,6 +228,9 @@ namespace Civ
                 case Stage.Explore:
                     hud.SetObjective("주변을 둘러보자", $"이상한 것들을 살펴보기  <color={Gold}>{Mathf.Min(ExaminedCount, examineGoal)} / {examineGoal}</color>");
                     break;
+                case Stage.Mart when paperPending:
+                    hud.SetObjective("칼이 잘 드는지 시험해 보자", "주방칼 옆 상자 위, 빛바랜 전단지 자르기");
+                    break;
                 case Stage.Mart:
                     hud.SetObjective("먹을 것을 찾아보자", $"매장 안을 샅샅이 뒤지기  <color={Gold}>{KeyFinds} / 3</color>");
                     break;
@@ -295,6 +302,8 @@ namespace Civ
         {
             Busy = true;
             CurrentStage = Stage.GoMart;
+            hud.BeginTranscript();
+            ItemShowcase.DeferRecord(ItemIds.Backpack);
             SetInputs(false);
             hud.ClearQueue();
             hud.SetObjective(null, null);
@@ -313,6 +322,7 @@ namespace Civ
             yield return Line("……배고프다.", 2.6f);
             yield return Line(N("마지막으로 무얼 먹었는지조차 기억나지 않는다."), 3.4f);
             yield return Line(N("속이 쓰리다 못해 등가죽에 들러붙는다."), 3.6f);
+            ItemShowcase.RecordNow(ItemIds.Backpack);
             player.HeadYaw = 0f;
             yield return ToFollowCamera(1.6f);
             SetInputs(true);
@@ -339,7 +349,7 @@ namespace Civ
             if (martGlint) martGlint.SetActive(false);
             hud.ClearQueue();
             foreach (var e in FindObjectsByType<Examine>(FindObjectsSortMode.None))
-                if (!string.IsNullOrEmpty(e.id) && e != drawer && e != storage) e.SetLocked(false);
+                if (!string.IsNullOrEmpty(e.id) && e != drawer && e != storage && e != paper) e.SetLocked(false);
             UpdateObjective();
             hud.Say(N("50년 동안 갇혀 있던 서늘하고 퀴퀴한 공기가 훅 밀려온다."), 3.6f);
             hud.Say(N("발밑에서 깨진 타일과 유리 조각이 바스러진다."), 3.2f);
@@ -352,6 +362,7 @@ namespace Civ
             while (Busy) yield return null;
             Busy = true;
             hud.ClearQueue();
+            hud.BeginTranscript();
             switch (e.id)
             {
                 case "showcase":
@@ -360,13 +371,7 @@ namespace Civ
                     break;
 
                 case "snack":
-                    SetInputs(false);
-                    Face(e.transform.position);
-                    yield return Line("선반 끝에 걸린 알루미늄 포장. 바삭한 감자 그림…", 3.4f);
-                    yield return Line("들어 올리자 삭은 바닥이 힘없이 허물어진다.", 3.4f);
-                    yield return Line("텅 비었다. 쥐들이 다 갉아먹었어.", 3.2f);
-                    yield return Line(N("봉지는 멀쩡한데, 안에 든 건 흔적도 없다."), 3.4f);
-                    SetInputs(true);
+                    yield return SnackSequence(e);
                     break;
 
                 case "grain":
@@ -388,6 +393,10 @@ namespace Civ
 
                 case "knife":
                     yield return KnifeSequence(e);
+                    break;
+
+                case "paper":
+                    yield return PaperSequence(e);
                     break;
 
                 case "drawer":
@@ -422,6 +431,71 @@ namespace Civ
             }
         }
 
+        // ------------------------------------------------------------------ close-ups that go into the record
+
+        IEnumerator BeginCloseUp(Transform anchor, string place)
+        {
+            yield return hud.FadeTo(1f, 0.35f);
+            cam.cinematic = true;
+            cam.cineLerp = 6f;
+            cam.cinePos = anchor.position;
+            cam.cineRot = anchor.rotation;
+            cam.transform.SetPositionAndRotation(cam.cinePos, cam.cineRot);
+            hud.BeginScene(place);
+            yield return hud.FadeTo(0f, 0.4f);
+        }
+
+        IEnumerator EndCloseUp(System.Action atBlack = null)
+        {
+            yield return new WaitForSeconds(0.6f);
+            yield return hud.FadeTo(1f, 0.35f);
+            hud.EndScene();
+            atBlack?.Invoke();
+            cam.cinematic = false;
+            cam.cineLerp = 0.9f;
+            cam.yaw = player.transform.eulerAngles.y;
+            cam.pitch = 12f;
+            yield return hud.FadeTo(0f, 0.35f);
+        }
+
+        /// <summary>The picture for the record: the camera turned straight at the subject (the live shot keeps it
+        /// left of centre to leave room for the lines).</summary>
+        Texture2D Snapshot(Vector3 subject)
+        {
+            var c = cam.GetComponent<Camera>();
+            var t = cam.transform;
+            t.GetPositionAndRotation(out var p, out var r);
+            t.rotation = Quaternion.LookRotation(subject - p);
+            var tex = Journal.Capture(c);
+            t.SetPositionAndRotation(p, r);
+            return tex;
+        }
+
+        IEnumerator SnackSequence(Examine e)
+        {
+            SetInputs(false);
+            Face(e.transform.position);
+            var lines = new[]
+            {
+                "선반 끝에 걸린 알루미늄 포장. 바삭한 감자 그림…",
+                "들어 올리자 삭은 바닥이 힘없이 허물어진다.",
+                "텅 비었다. 쥐들이 다 갉아먹었어.",
+                N("봉지는 멀쩡한데, 안에 든 건 흔적도 없다."),
+            };
+            var s = snackScene;
+            yield return Line(lines[0], 3f);
+            if (s) StartCoroutine(s.Spill());
+            yield return Line(lines[1], 3f);
+            // the card shows the bag whole, chewed hole first; its page waits for the last lines
+            if (s) s.Drop();
+            ItemShowcase.DeferRecord(ItemIds.Snack);
+            yield return ItemShowcase.Present(ItemIds.Snack);
+            yield return Line(lines[2], 2.8f);
+            yield return Line(lines[3], 3.2f);
+            ItemShowcase.RecordNow(ItemIds.Snack);
+            SetInputs(true);
+        }
+
         IEnumerator CansSequence(Examine e)
         {
             SetInputs(false);
@@ -435,6 +509,9 @@ namespace Civ
             yield return Kneel(false);
             player.GetUp = -1f;
             yield return Line("깨진 천장으로 드는 빛에 비춰 본다.", 2.6f);
+            // the card shows the can up close; its page waits for the rest of the scene
+            ItemShowcase.DeferRecord(ItemIds.Can);
+            yield return ItemShowcase.Present(ItemIds.Can);
             yield return Line("이음매를 따라 붉은 녹이 깊다. 한쪽엔 바늘구멍만 한 틈. 밀봉이 깨졌어.", 4f);
             yield return Line("옆 틈에서 찾은 다른 캔은 뚜껑이 볼록하게 부풀어 있다.", 3.8f);
 
@@ -454,6 +531,7 @@ namespace Civ
             yield return Line(N("냄새도 맛도 없다. 조금만 먹어도 신경이 마비된다."), 3.8f);
             yield return Line(N("밀봉이 깨진 이상, 손에 쥔 이 묵직한 캔은 독 덩어리다."), 3.8f);
             yield return Line("배는 아직도 쓰리다. 그래도… 내려놓는다.", 3.6f);
+            ItemShowcase.RecordNow(ItemIds.Can);
             SetInputs(true);
             KeyFound();
         }
@@ -489,9 +567,56 @@ namespace Civ
             yield return Line(N("포장을 뜯고 날을 천천히 뽑아낸다. 서걱."), 3.6f);
             yield return Line("얼룩은 좀 있어도 이 빠진 데 없고, 손잡이도 멀쩡해.", 3.8f);
             yield return Line(N("맨손으론 못 꺾던 나무도 벨 수 있다. 덫도, 덩굴 밧줄도."), 4.4f);
-            yield return Line("배는 못 채워도, 이거면 며칠은 버티겠다.", 3.2f);
             interactor.Inventory.Add(ItemIds.Knife, 1);
             yield return ItemShowcase.WaitIdle();
+            if (!paper || !paperCut)
+            {
+                SetInputs(true);
+                KeyFound();
+                yield break;
+            }
+            yield return Line("그런데 50년이나 묵은 날이다. 정말 들까?", 3.2f);
+            yield return Line("저 상자 위에 전단지가 있네. 한번 그어 보자.", 3.2f);
+            paperPending = true;
+            paper.SetLocked(false);
+            UpdateObjective();
+            SetInputs(true);
+        }
+
+        IEnumerator PaperSequence(Examine e)
+        {
+            SetInputs(false);
+            Face(e.transform.position);
+            yield return hud.FadeTo(1f, 0.35f);
+            // stand in front of the box and look down at the flyer
+            var cc = player.GetComponent<CharacterController>();
+            if (cc) cc.enabled = false;
+            player.transform.SetPositionAndRotation(paperCut.stand.position, paperCut.stand.rotation);
+            if (cc) cc.enabled = true;
+            cam.cinematic = true;
+            cam.cineLockCursor = true;
+            cam.cineLerp = 6f;
+            cam.cinePos = paperCut.camAnchor.position;
+            cam.cineRot = paperCut.camAnchor.rotation;
+            cam.transform.SetPositionAndRotation(cam.cinePos, cam.cineRot);
+            yield return hud.FadeTo(0f, 0.35f);
+            yield return Line(N("'알뜰 특가'. 글씨도 그림도 다 바랬다."), 2.8f);
+
+            yield return paperCut.Run(hud);
+
+            yield return Line("……서걱.", 1.8f);
+            yield return Line(N("걸리는 데 하나 없이 종이가 갈라진다."), 3.2f);
+            yield return Line("날이 살아 있어. 50년을 묵었는데도.", 3.2f);
+            yield return Line("배는 못 채워도, 이거면 며칠은 버티겠다.", 3.2f);
+
+            yield return hud.FadeTo(1f, 0.35f);
+            cam.cinematic = false;
+            cam.cineLockCursor = false;
+            cam.cineLerp = 0.9f;
+            cam.yaw = player.transform.eulerAngles.y;
+            cam.pitch = 12f;
+            yield return hud.FadeTo(0f, 0.35f);
+            paperPending = false;
             SetInputs(true);
             KeyFound();
         }

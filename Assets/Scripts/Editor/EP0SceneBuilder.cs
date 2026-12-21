@@ -90,6 +90,8 @@ namespace CivEditor
             dir.martGlint = mart.entranceGlint;
             dir.martLights = mart.lights.ToArray();
             dir.martBeams = mart.beams.ToArray();
+            dir.paperCut = mart.paperCut;
+            dir.snackScene = mart.snack;
             BuildItemStage(sys, player, hud);
             dir.shopMin = new Vector2(ShopX1 + 0.2f, ShopZ0);
             dir.shopMax = new Vector2(ShopX0 - 0.4f, ShopZ1);

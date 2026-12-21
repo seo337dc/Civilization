@@ -30,6 +30,8 @@
 | `EP0MartBuilder.cs` | 대형마트 (외관, 계산대, 진열대, 스토리 지점, 구멍 난 천장 조명) |
 | `InteriorBuilder.cs` | 가게(행복슈퍼) 전체, `Storefront()` 외관 생성기, 잔해 `Rubble()`, 쓰레기 `Litter()`, 박스 `Carton()`, 실내 텍스처 |
 | `ItemStageBuilder.cs` | 아이템 획득 카드용 숨은 무대(y=-500)와 아이템 모델 |
+| `PaperCutBuilder.cs` | EP.0 칼 블리스터 포장, 전단지 상자, 종이 자르기 클로즈업 소품 |
+| `SnackBuilder.cs` | EP.0 과자 봉지(감자칩) 모델(아이템 카드와 공용)과 떨어지는 부스러기 |
 | `CityBuilder.cs` | 거리 건물 `Facade()`, `Window()`, 발코니, 비상계단, 벽돌/회반죽/석재/담쟁이 텍스처, `MergeGroup()` |
 | `RoadBuilder.cs` | 아스팔트, 보도, 바닥 데칼, 고가도로 |
 | `PropsBuilder.cs` | 자동차, 나무, 덤불, 풀, `Bank()`, `MeshObj()` |
@@ -90,6 +92,12 @@ HUD는 `HUD.cs`가 실행 중에 uGUI로 모두 만든다 (Screen Space Overlay,
 - **아이템 획득 카드 (`ItemShowcase`)**: 어떤 아이템이든 처음 얻으면 화면을 어둡게 하고 3D 모델을 돌려 보여 준다. 드래그나 A/D로 돌리고 E/Space/Enter/Esc로 닫는다. 바이오하자드 4의 획득 화면 느낌을 참고했다.
   - 새 아이템을 추가할 때 할 일: ① `ItemIds`에 상수, `DisplayName`, `Describe` 추가 ② `HUD.IconPixel`에 가방 아이콘 ③ `ItemStageBuilder`에 `StageXxx()` 모델 추가. 모델 이름이 아이템 id와 같아야 카드가 뜬다.
   - 디렉터 코루틴 안에서 아이템을 줄 때는 `Inventory.Add` 다음에 `yield return ItemShowcase.WaitIdle();`로 카드가 닫힐 때까지 기다린다. 가방에 넣지 않는 물건은 `ItemShowcase.Present(id)`.
+- **클로즈업 장면 + 기록 (`HUD.Scene.cs`, `HUD.Journal.cs`, `Journal.cs`)**: 스토리 지점을 조사하면 화면이 위아래 검은 띠가 있는 클로즈업으로 바뀌고, 대사는 아래 자막 대신 오른쪽 열에 한 줄씩 쌓인다(이전 줄은 흐리게). 대상은 화면 왼쪽에 두고 오른쪽을 대사 자리로 비운다. 장면 중 `Snapshot()`으로 대상을 정면에 놓고 찍은 그림과 대사를 `Journal.Add()`로 기록에 남기면 "J 기록에 남겼다" 알림이 뜬다. J 키로 기록 창(왼쪽 목록, 오른쪽 그림과 대사)을 연다. 기록은 `persistentDataPath/Records`에 `records.json`과 장면별 PNG로도 저장된다.
+  - 아이템도 처음 얻을 때마다 기록 한 장이 된다. 그림은 획득 카드의 모델을 찍은 것, 대사는 HUD가 모아 둔 "장면이 시작된 뒤 나온 대사"(`hud.BeginTranscript()` 이후)와 아이템 설명이다. 디렉터의 스토리 장면은 시작할 때 `BeginTranscript()`를 부른다. 카드가 먼저 뜨고 대사가 나중에 나오는 경우(배낭)는 `ItemShowcase.DeferRecord(id)`로 미뤘다가 대사 뒤에 `ItemShowcase.RecordNow(id)`.
+  - 가방에 넣지 않고 보기만 하는 물건(썩은 통조림 `ItemIds.Can`, 빈 과자 봉지 `ItemIds.Snack`)도 `ItemShowcase.Present(id)`로 카드를 띄운다. 카드 머리말과 기록의 장소는 `ItemIds.Header(id)`("살펴본 물건" / "새로 얻은 물건"). 모델은 `ItemStageBuilder`의 `Stage*`에 추가한다.
+  - 대사 표시 시간은 스크립트에 적힌 초에 `HUD.TextPace`(기본 0.78)를 곱한다. 전체 속도는 이 값 하나로 조절한다.
+  - 기록 창은 대사가 9줄을 넘으면 그림을 줄여 모든 줄이 들어가게 한다(`LayoutJournalPage`).
+  - 새 장면을 만들 때: 빌더에 카메라 위치(`CloseCam`)와 소품 동작 컴포넌트를 만들고, 디렉터에서 `BeginCloseUp()` → `hud.SceneSay()` 여러 줄 → `Snapshot()` → `Journal.Add()` → `EndCloseUp()` 순서로 쓴다. 지금은 이 방식을 쓰는 장면이 없다(과자 봉지는 아이템 카드로 바뀌었다). 도구만 남겨 두었다.
 - 전체 화면 창이 떠 있는 동안에는 `UIState.Modal = true`. 이동, 상호작용, 마우스 시점이 멈추고 커서가 보인다. 닫을 때 `UIState.ClosedFrame`을 기록해 같은 Esc 입력으로 커서가 풀리지 않게 한다.
 
 ## 5. 검증 방법
@@ -120,6 +128,7 @@ Start-Process $U -ArgumentList "-batchmode","-quit","-projectPath",$dst,"-execut
 ```
 - 로그에서 `[AUTOTEST] PASS|FAIL`과 `Exception`을 찾는다. 4배속으로 에피소드를 끝까지 진행한다.
 - 진행 중 스크린샷이 `Builds/Screens/game_*.png`로 저장된다 (마커, 배낭 카드, 가방 창, 마트 등). 새 기능을 넣으면 `AutoTest.cs`에 확인 단계와 `Snap("이름")`을 추가해 왔다.
+- 종이 자르기도 `PaperCut.Auto = true`로 혼자 잘린다.
 - 자동 테스트 중에는 `ItemShowcase.AutoClose = true`라서 카드가 혼자 닫힌다.
 
 ### 5-3. 눈으로 확인하는 캡처
@@ -147,6 +156,9 @@ Start-Process $U -ArgumentList "-batchmode","-quit","-projectPath",$dst,"-execut
 | `EP0Director.cs` | EP.0 진행(깨어남 → 가게 배낭 → 마트 → 해 질 녘 탈출). `SetInputs()`로 입력 제어, `hud.SetObjective()`로 목표 |
 | `GameDirector.cs`, `QuestManager.cs`, `FirePit.cs`, `Warmth.cs` | EP.1 진행, 재료 모으기, 모닥불, 체온 |
 | `Examine.cs`, `Pickup.cs`, `BackpackPickup.cs` | 조사 지점, 줍는 아이템, 배낭 |
+| `PaperCut.cs` | EP.0 종이 자르기 미니게임 (마우스 왼쪽 누르고 아래로 끌기, 좌우로 선 맞추기). 디렉터가 카메라와 위치를 잡고 `Run()`을 기다린다 |
+| `SnackBagScene.cs` | EP.0 과자 봉지 소품 동작 (부스러기 쏟기, 바닥에 떨어뜨리기) |
+| `Journal.cs`, `HUD.Scene.cs`, `HUD.Journal.cs` | 기록 데이터(그림 + 대사, 파일 저장), 클로즈업 대사 열, J 기록 창 |
 | `ItemShowcase.cs`, `Waypoint.cs` | 획득 카드 무대, 길 안내 지점 |
 | `AutoTest.cs` | `-civ-autotest` 자동 진행 테스트 |
 
