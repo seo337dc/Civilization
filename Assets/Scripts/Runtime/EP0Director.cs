@@ -309,22 +309,14 @@ namespace Civ
             hud.SetObjective(null, null);
             player.SetBackpack(true);
             interactor.Inventory.HasBag = true;
-            yield return ItemShowcase.Present(ItemIds.Backpack);
-
-            Transform pt = player.transform;
-            cam.cinematic = true;
-            cam.cinePos = pt.position - pt.forward * 2.3f + pt.right * 1.1f + Vector3.up * 1.7f;
-            cam.cineRot = Quaternion.LookRotation(pt.position + Vector3.up * 1.15f - cam.cinePos);
-
-            yield return Line("가방이다.", 2.4f);
-            yield return Line("낡았어도 아직 쓸 만해.", 3f);
-            yield return Tween(v => player.HeadYaw = v, 0f, -20f, 0.6f);
-            yield return Line("……배고프다.", 2.6f);
-            yield return Line(N("마지막으로 무얼 먹었는지조차 기억나지 않는다."), 3.4f);
-            yield return Line(N("속이 쓰리다 못해 등가죽에 들러붙는다."), 3.6f);
+            yield return ItemShowcase.OpenHeld(ItemIds.Backpack);
+            yield return CardLine("가방이다.", 2.4f);
+            yield return CardLine("낡았어도 아직 쓸 만해.", 3f);
+            yield return CardLine("……배고프다.", 2.6f);
+            yield return CardLine(N("마지막으로 무얼 먹었는지조차 기억나지 않는다."), 3.4f);
+            yield return CardLine(N("속이 쓰리다 못해 등가죽에 들러붙는다."), 3.6f);
+            yield return ItemShowcase.Release();
             ItemShowcase.RecordNow(ItemIds.Backpack);
-            player.HeadYaw = 0f;
-            yield return ToFollowCamera(1.6f);
             SetInputs(true);
             hud.SetObjective("밖으로 나가 보자", "먹을 것을 찾아야 한다\n<size=22><color=#c9c9c9>I 키를 누르면 가방이 열린다</color></size>");
             Busy = false;
@@ -471,27 +463,26 @@ namespace Civ
             return tex;
         }
 
+        /// <summary>A line inside the held item card, or an ordinary subtitle if no card is up.</summary>
+        IEnumerator CardLine(string s, float d = 3.2f) => hud.CardShowing ? hud.CardSay(s, d) : Line(s, d);
+
+        // The two things he only looks at (the chip bag, the can) open their item card straight away and the scene's
+        // lines play inside it; the card's description and its page in the record come once the lines are done.
+
         IEnumerator SnackSequence(Examine e)
         {
             SetInputs(false);
             Face(e.transform.position);
-            var lines = new[]
-            {
-                "선반 끝에 걸린 알루미늄 포장. 바삭한 감자 그림…",
-                "들어 올리자 삭은 바닥이 힘없이 허물어진다.",
-                "텅 비었다. 쥐들이 다 갉아먹었어.",
-                N("봉지는 멀쩡한데, 안에 든 건 흔적도 없다."),
-            };
             var s = snackScene;
-            yield return Line(lines[0], 3f);
-            if (s) StartCoroutine(s.Spill());
-            yield return Line(lines[1], 3f);
-            // the card shows the bag whole, chewed hole first; its page waits for the last lines
-            if (s) s.Drop();
             ItemShowcase.DeferRecord(ItemIds.Snack);
-            yield return ItemShowcase.Present(ItemIds.Snack);
-            yield return Line(lines[2], 2.8f);
-            yield return Line(lines[3], 3.2f);
+            yield return ItemShowcase.OpenHeld(ItemIds.Snack);
+            // behind the card he has lifted it: the crumbs spill and the empty bag ends up on the floor
+            if (s) { StartCoroutine(s.Spill()); s.Drop(); }
+            yield return CardLine("선반 끝에 걸린 알루미늄 포장. 바삭한 감자 그림…", 3f);
+            yield return CardLine("들어 올리자 삭은 바닥이 힘없이 허물어진다.", 3f);
+            yield return CardLine("텅 비었다. 쥐들이 다 갉아먹었어.", 2.8f);
+            yield return CardLine(N("봉지는 멀쩡한데, 안에 든 건 흔적도 없다."), 3.2f);
+            yield return ItemShowcase.Release();
             ItemShowcase.RecordNow(ItemIds.Snack);
             SetInputs(true);
         }
@@ -500,37 +491,36 @@ namespace Civ
         {
             SetInputs(false);
             Face(e.transform.position);
-            yield return Kneel(true);
-            yield return Line(N("숨을 죽이고, 먼지 구덩이 속으로 팔을 깊숙이 뻗는다."), 3.4f);
-            yield return Line("손끝에… 차갑고 단단한 게 걸린다.", 3f);
-            yield return Line("통조림이다. 흐릿한 햄 그림. 묵직해. 안 비었어.", 3.6f);
-            yield return Line(N("입안에 침이 고인다. 짭짤하고 기름진 고기 맛이 떠오른다."), 3.6f);
-            yield return Line(N("당장 뜯어서 털어 넣고 싶다. 그런데 손이 먼저 멈춘다."), 4.2f);
-            yield return Kneel(false);
-            player.GetUp = -1f;
-            yield return Line("깨진 천장으로 드는 빛에 비춰 본다.", 2.6f);
-            // the card shows the can up close; its page waits for the rest of the scene
             ItemShowcase.DeferRecord(ItemIds.Can);
-            yield return ItemShowcase.Present(ItemIds.Can);
-            yield return Line("이음매를 따라 붉은 녹이 깊다. 한쪽엔 바늘구멍만 한 틈. 밀봉이 깨졌어.", 4f);
-            yield return Line("옆 틈에서 찾은 다른 캔은 뚜껑이 볼록하게 부풀어 있다.", 3.8f);
+            yield return ItemShowcase.OpenHeld(ItemIds.Can);
+            yield return CardLine(N("숨을 죽이고, 먼지 구덩이 속으로 팔을 깊숙이 뻗는다."), 3.4f);
+            yield return CardLine("손끝에… 차갑고 단단한 게 걸린다.", 3f);
+            yield return CardLine("통조림이다. 흐릿한 햄 그림. 묵직해. 안 비었어.", 3.6f);
+            yield return CardLine(N("입안에 침이 고인다. 짭짤하고 기름진 고기 맛이 떠오른다."), 3.6f);
+            yield return CardLine(N("당장 뜯어서 털어 넣고 싶다. 그런데 손이 먼저 멈춘다."), 4.2f);
+            yield return CardLine("깨진 천장으로 드는 빛에 비춰 본다.", 2.6f);
+            yield return CardLine("이음매를 따라 붉은 녹이 깊다. 한쪽엔 바늘구멍만 한 틈. 밀봉이 깨졌어.", 4f);
+            yield return CardLine("옆 틈에서 찾은 다른 캔은 뚜껑이 볼록하게 부풀어 있다.", 3.8f);
 
             AwaitingChoice = true;
             choiceMade = false;
-            hud.ShowHint("<color=#e8c98a>E</color>  내려놓는다            <color=#e8c98a>F</color>  열어 본다", 60f);
+            const string choice = "<color=#e8c98a>E</color>  내려놓는다            <color=#e8c98a>F</color>  열어 본다";
+            if (hud.CardShowing) hud.CardPrompt(choice);
+            else hud.ShowHint(choice, 60f);
             while (!choiceMade) yield return null;
             AwaitingChoice = false;
-            hud.ShowHint("", 0.1f);
+            if (!hud.CardShowing) hud.ShowHint("", 0.1f);
 
             if (choiceOpen)
             {
-                yield return Line("……아니.", 1.8f);
-                yield return Line("부푼 캔은 절대 열면 안 돼.", 2.8f);
+                yield return CardLine("……아니.", 1.8f);
+                yield return CardLine("부푼 캔은 절대 열면 안 돼.", 2.8f);
             }
-            yield return Line(N("안에서 균이 자라 가스를 뿜은 거다. 보툴리누스균."), 4f);
-            yield return Line(N("냄새도 맛도 없다. 조금만 먹어도 신경이 마비된다."), 3.8f);
-            yield return Line(N("밀봉이 깨진 이상, 손에 쥔 이 묵직한 캔은 독 덩어리다."), 3.8f);
-            yield return Line("배는 아직도 쓰리다. 그래도… 내려놓는다.", 3.6f);
+            yield return CardLine(N("안에서 균이 자라 가스를 뿜은 거다. 보툴리누스균."), 4f);
+            yield return CardLine(N("냄새도 맛도 없다. 조금만 먹어도 신경이 마비된다."), 3.8f);
+            yield return CardLine(N("밀봉이 깨진 이상, 손에 쥔 이 묵직한 캔은 독 덩어리다."), 3.8f);
+            yield return CardLine("배는 아직도 쓰리다. 그래도… 내려놓는다.", 3.6f);
+            yield return ItemShowcase.Release();
             ItemShowcase.RecordNow(ItemIds.Can);
             SetInputs(true);
             KeyFound();
@@ -540,21 +530,19 @@ namespace Civ
         {
             SetInputs(false);
             Face(e.transform.position);
-            yield return Line("틀어진 합판 문 안쪽에… 두꺼운 유리병 하나.", 3.2f);
-            yield return Line("먼지를 닦아내자 하얀 알갱이가 비친다.", 3.2f);
-            yield return Line("'식용 정제염'. 금도 안 갔고, 뚜껑도 단단히 닫혀 있어.", 3.8f);
-            yield return Line(N("소금은 썩지 않는다. 습기만 피하면 몇백 년도 간다."), 4.4f);
-            yield return Line(N("오늘 처음 건진 멀쩡한 물건이다."), 3.2f);
-            yield return Line("…정작 뿌려 먹을 고기 한 점 없지만.", 2.8f);
-            yield return Line("그래도 두고 갈 순 없지.", 2.4f);
-            yield return Kneel(true);
-            player.SetBackpack(false);
-            yield return Line(N("배낭을 벗고, 낡은 천으로 감싸 가장 깊은 곳에 단단히 넣는다."), 3.4f);
-            player.SetBackpack(true);
-            yield return Kneel(false);
-            player.GetUp = -1f;
-            interactor.Inventory.Add(ItemIds.Salt, 1);
-            yield return ItemShowcase.WaitIdle();
+            ItemShowcase.DeferRecord(ItemIds.Salt);
+            yield return ItemShowcase.OpenHeld(ItemIds.Salt);
+            yield return CardLine("틀어진 합판 문 안쪽에… 두꺼운 유리병 하나.", 3.2f);
+            yield return CardLine("먼지를 닦아내자 하얀 알갱이가 비친다.", 3.2f);
+            yield return CardLine("'식용 정제염'. 금도 안 갔고, 뚜껑도 단단히 닫혀 있어.", 3.8f);
+            yield return CardLine(N("소금은 썩지 않는다. 습기만 피하면 몇백 년도 간다."), 4.4f);
+            yield return CardLine(N("오늘 처음 건진 멀쩡한 물건이다."), 3.2f);
+            yield return CardLine("…정작 뿌려 먹을 고기 한 점 없지만.", 2.8f);
+            yield return CardLine("그래도 두고 갈 순 없지.", 2.4f);
+            yield return CardLine(N("배낭을 벗고, 낡은 천으로 감싸 가장 깊은 곳에 단단히 넣는다."), 3.4f);
+            interactor.Inventory.Add(ItemIds.Salt, 1);   // already seen by the card, so no second one
+            yield return ItemShowcase.Release();
+            ItemShowcase.RecordNow(ItemIds.Salt);
             SetInputs(true);
             KeyFound();
         }
@@ -563,20 +551,27 @@ namespace Civ
         {
             SetInputs(false);
             Face(e.transform.position);
-            yield return Line("무너진 철제 선반 밑에… 플라스틱 포장된 주방칼.", 3.2f);
-            yield return Line(N("포장을 뜯고 날을 천천히 뽑아낸다. 서걱."), 3.6f);
-            yield return Line("얼룩은 좀 있어도 이 빠진 데 없고, 손잡이도 멀쩡해.", 3.8f);
-            yield return Line(N("맨손으론 못 꺾던 나무도 벨 수 있다. 덫도, 덩굴 밧줄도."), 4.4f);
+            bool trial = paper && paperCut;
+            ItemShowcase.DeferRecord(ItemIds.Knife);
+            yield return ItemShowcase.OpenHeld(ItemIds.Knife);
+            yield return CardLine("무너진 철제 선반 밑에… 플라스틱 포장된 주방칼.", 3.2f);
+            yield return CardLine(N("포장을 뜯고 날을 천천히 뽑아낸다. 서걱."), 3.6f);
+            yield return CardLine("얼룩은 좀 있어도 이 빠진 데 없고, 손잡이도 멀쩡해.", 3.8f);
+            yield return CardLine(N("맨손으론 못 꺾던 나무도 벨 수 있다. 덫도, 덩굴 밧줄도."), 4.4f);
             interactor.Inventory.Add(ItemIds.Knife, 1);
-            yield return ItemShowcase.WaitIdle();
-            if (!paper || !paperCut)
+            if (trial)
+            {
+                yield return CardLine("그런데 50년이나 묵은 날이다. 정말 들까?", 3.2f);
+                yield return CardLine("저 상자 위에 전단지가 있네. 한번 그어 보자.", 3.2f);
+            }
+            yield return ItemShowcase.Release();
+            ItemShowcase.RecordNow(ItemIds.Knife);
+            if (!trial)
             {
                 SetInputs(true);
                 KeyFound();
                 yield break;
             }
-            yield return Line("그런데 50년이나 묵은 날이다. 정말 들까?", 3.2f);
-            yield return Line("저 상자 위에 전단지가 있네. 한번 그어 보자.", 3.2f);
             paperPending = true;
             paper.SetLocked(false);
             UpdateObjective();

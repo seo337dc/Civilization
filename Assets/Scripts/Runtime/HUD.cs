@@ -791,14 +791,69 @@ namespace Civ
             cardDesc.lineSpacing = 1.2f;
             Place(cardDesc.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -322), new Vector2(1000, 90), new Vector2(0.5f, 1f));
 
-            var ok = KeyPill(cardRoot, "E", "확인");
+            // the line being said while the director holds the card open (takes the description's place)
+            cardLine = MakeText("Line", cardRoot, 30, TextAnchor.UpperCenter, Color.white);
+            cardLine.lineSpacing = 1.2f;
+            Place(cardLine.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -318), new Vector2(1100, 96), new Vector2(0.5f, 1f));
+            cardLineGroup = cardLine.gameObject.AddComponent<CanvasGroup>();
+
+            var ok = cardOk = KeyPill(cardRoot, "E", "확인");
             ok.anchorMin = ok.anchorMax = new Vector2(0.5f, 0.5f);
             ok.pivot = new Vector2(1f, 0.5f);
             ok.anchoredPosition = new Vector2(560, -440);
+            var skip = cardSkip = KeyPill(cardRoot, "Space", "넘기기");
+            skip.anchorMin = skip.anchorMax = new Vector2(0.5f, 0.5f);
+            skip.pivot = new Vector2(1f, 0.5f);
+            skip.anchoredPosition = new Vector2(560, -440);
             var turn = KeyPill(cardRoot, "드래그", "돌려 보기");
             turn.anchorMin = turn.anchorMax = new Vector2(0.5f, 0.5f);
             turn.pivot = new Vector2(1f, 0.5f);
-            turn.anchoredPosition = new Vector2(560 - ok.sizeDelta.x - 14, -440);
+            turn.anchoredPosition = new Vector2(560 - Mathf.Max(ok.sizeDelta.x, skip.sizeDelta.x) - 14, -440);
+        }
+
+        Text cardLine;
+        CanvasGroup cardLineGroup;
+        RectTransform cardOk, cardSkip;
+
+        /// <summary>While true the item card stays open and shows the scene's lines in place of the description
+        /// (see <see cref="ItemShowcase.OpenHeld"/>). Close keys do nothing until it is released.</summary>
+        public bool CardHeld { get; set; }
+        /// <summary>True once the card has faded in, until it starts to close.</summary>
+        public bool CardShowing { get; private set; }
+
+        void SetCardHeldLook(bool held)
+        {
+            cardDesc.gameObject.SetActive(!held);
+            cardLine.gameObject.SetActive(held);
+            cardOk.gameObject.SetActive(!held);
+            cardSkip.gameObject.SetActive(held);
+        }
+
+        /// <summary>Says a line inside the open card. It goes into the transcript like any other line; Space skips it.</summary>
+        public IEnumerator CardSay(string text, float duration = 3.2f)
+        {
+            transcript.Add(text);
+            if (transcript.Count > 24) transcript.RemoveAt(0);
+            cardLine.text = text;
+            for (float t = 0f; t < 0.18f; t += Time.deltaTime)
+            {
+                cardLineGroup.alpha = t / 0.18f;
+                yield return null;
+            }
+            cardLineGroup.alpha = 1f;
+            for (float t = 0f; t < duration * TextPace; t += Time.deltaTime)
+            {
+                yield return null;
+                var kb = UnityEngine.InputSystem.Keyboard.current;
+                if (kb != null && kb.spaceKey.wasPressedThisFrame) break;
+            }
+        }
+
+        /// <summary>Leaves a line standing in the card until something else replaces it (a choice to make).</summary>
+        public void CardPrompt(string text)
+        {
+            cardLine.text = text;
+            cardLineGroup.alpha = 1f;
         }
 
         /// <summary>Shows the card for one item and returns when the player closes it (E, Space, Enter or Esc).</summary>
@@ -808,6 +863,9 @@ namespace Civ
             cardHeader.text = ItemIds.Header(id);
             cardName.text = ItemIds.DisplayName(id);
             cardDesc.text = ItemIds.Describe(id);
+            cardLine.text = "";
+            bool held = CardHeld;
+            SetCardHeldLook(held);
             cardRoot.gameObject.SetActive(true);
             subtitle.enabled = false;   // any line still playing waits underneath
             float t0 = Time.unscaledTime;
@@ -820,10 +878,18 @@ namespace Civ
             }
             cardGroup.alpha = 1f;
             cardView.localScale = Vector3.one;
+            CardShowing = true;
             while (true)
             {
                 yield return null;
                 cardGlow.color = new Color(1f, 0.85f, 0.6f, 0.09f + Mathf.Sin(Time.unscaledTime * 1.6f) * 0.02f);
+                if (held != CardHeld)
+                {
+                    held = CardHeld;
+                    SetCardHeldLook(held);
+                    if (!held) t0 = Time.unscaledTime - 0.3f;   // the description shows; a short pause before it can close
+                }
+                if (held) continue;
                 float age = Time.unscaledTime - t0;
                 if (age < 0.7f) continue;
                 if (ItemShowcase.AutoClose && age > 1.6f) break;
@@ -831,6 +897,7 @@ namespace Civ
                 if (kb != null && (kb.eKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
                     break;
             }
+            CardShowing = false;
             for (float t = 1f; t > 0f; t -= Time.unscaledDeltaTime / 0.2f)
             {
                 cardGroup.alpha = t;
@@ -838,13 +905,38 @@ namespace Civ
             }
             cardGroup.alpha = 0f;
             cardRoot.gameObject.SetActive(false);
+            cardClosedFrame = Time.frameCount;
             subtitle.enabled = true;
         }
 
         // ---------------------------------------------------------------- API
 
         /// <summary>How long a line stays up, as a share of the duration the script asks for (lower reads faster).</summary>
-        public static float TextPace = 0.78f;
+        public static float TextPace = 0.6f;
+
+        int cardClosedFrame = -10;
+
+        /// <summary>Space skips the line on screen. Ignored while a window is open and on the press that closed one
+        /// (Space also closes the item card).</summary>
+        bool SkipPressed()
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb == null || !kb.spaceKey.wasPressedThisFrame) return false;
+            int f = Time.frameCount;
+            return !UIState.Modal && f > cardClosedFrame + 1 && f > UIState.ClosedFrame + 1;
+        }
+
+        /// <summary>Waits while a line is read; returns early (true) if the player skips it.</summary>
+        IEnumerator HoldLine(float seconds, System.Action onSkip)
+        {
+            for (float t = 0f; t < seconds;)
+            {
+                yield return null;
+                if (cardRoot.gameObject.activeSelf) continue;   // an item card covers it: the line waits
+                t += Time.deltaTime;
+                if (SkipPressed()) { onSkip(); yield break; }
+            }
+        }
 
         public void Say(string text, float duration = 3.5f)
         {
@@ -868,11 +960,14 @@ namespace Civ
             speaking = true;
             while (queue.Count > 0)
             {
+                while (cardRoot.gameObject.activeSelf) yield return null;
+                if (queue.Count == 0) break;   // cleared while it waited
                 var (text, dur) = queue.Dequeue();
                 subtitle.text = text;
-                yield return Fade(subtitleGroup, 1f, 0.3f);
-                yield return new WaitForSeconds(dur * TextPace);
-                yield return Fade(subtitleGroup, 0f, 0.3f);
+                yield return Fade(subtitleGroup, 1f, 0.25f);
+                bool skipped = false;
+                yield return HoldLine(dur * TextPace, () => skipped = true);
+                yield return Fade(subtitleGroup, 0f, skipped ? 0.1f : 0.25f);
             }
             speaking = false;
         }

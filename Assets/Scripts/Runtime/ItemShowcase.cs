@@ -87,6 +87,24 @@ namespace Civ
             while (Busy) yield return null;
         }
 
+        /// <summary>Opens the card for an item and keeps it open: the scene's lines then play inside it
+        /// (<see cref="HUD.CardSay"/>) until <see cref="Release"/>. Returns once the card is on screen.</summary>
+        public static IEnumerator OpenHeld(string id)
+        {
+            var s = Instance;
+            if (!s || !s.hud || !s.pivot || !s.pivot.Find(id)) yield break;
+            s.hud.CardHeld = true;
+            s.Enqueue(id);
+            while (Busy && !s.hud.CardShowing) yield return null;
+        }
+
+        /// <summary>Lets the held card show its description and be closed, and waits until it is.</summary>
+        public static IEnumerator Release()
+        {
+            if (Instance && Instance.hud) Instance.hud.CardHeld = false;
+            yield return WaitIdle();
+        }
+
         // ------------------------------------------------------------ the record
         // Every first find also becomes a page in the record: the picture of the model as the card shows it, and
         // the lines spoken around it (HUD keeps them since the scene began). When the lines come after the card
@@ -134,7 +152,26 @@ namespace Civ
                 var picture = Journal.Capture(stageCam);
                 stageCam.targetTexture = rt;
                 stageCam.enabled = true;
-                yield return hud.ShowItemCard(id, rt);
+                current = id;
+                bool cardDone = false;
+                StartCoroutine(ShowCard(id, () => cardDone = true));
+                // lines handed over with SayInCard (they arrive in the same frame as the pickup) play inside the card
+                yield return null;
+                if (cardLines.TryGetValue(id, out var lines))
+                {
+                    cardLines.Remove(id);
+                    hud.CardHeld = true;
+                    while (!hud.CardShowing && !cardDone) yield return null;
+                    foreach (var (text, dur) in lines) yield return hud.CardSay(text, dur);
+                    hud.CardHeld = false;
+                }
+                while (!cardDone) yield return null;
+                current = null;
+                if (cardLines.TryGetValue(id, out var late))   // came in too late for the card: say them normally
+                {
+                    cardLines.Remove(id);
+                    foreach (var (text, dur) in late) hud.Say(text, dur);
+                }
                 item.gameObject.SetActive(false);
                 if (deferred.Contains(id)) pending[id] = picture;
                 else Record(id, picture);
@@ -144,6 +181,31 @@ namespace Civ
             UIState.ClosedFrame = Time.frameCount;
             running = false;
             Busy = false;
+        }
+
+        IEnumerator ShowCard(string id, System.Action done)
+        {
+            yield return hud.ShowItemCard(id, rt);
+            done();
+        }
+
+        string current;
+        readonly Dictionary<string, List<(string, float)>> cardLines = new();
+
+        /// <summary>A line about an item that has just been picked up: said inside its card if the card is coming
+        /// up (or is up), otherwise as an ordinary subtitle.</summary>
+        public static void SayInCard(string id, string text, float duration = 3f)
+        {
+            var s = Instance;
+            // (the bag may tell the quest before it tells us: an unseen item with a model is about to get its card)
+            bool coming = s && s.pivot && !s.seen.Contains(id) && s.pivot.Find(id);
+            if (s && s.hud && (s.current == id || s.queue.Contains(id) || coming))
+            {
+                if (!s.cardLines.TryGetValue(id, out var list)) s.cardLines[id] = list = new List<(string, float)>();
+                list.Add((text, duration));
+                return;
+            }
+            if (s && s.hud) s.hud.Say(text, duration);
         }
 
         /// <summary>Points the stage camera so the whole model fits, with some air around it.</summary>

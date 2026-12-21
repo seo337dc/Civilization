@@ -120,7 +120,7 @@ namespace Civ
             }
             g.alpha = 1f;
             rt.anchoredPosition = end;
-            yield return new WaitForSeconds(duration * TextPace);
+            yield return HoldLine(duration * TextPace, () => { });
         }
     }
 }

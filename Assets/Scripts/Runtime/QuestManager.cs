@@ -42,9 +42,9 @@ namespace Civ
         {
             if (CurrentStep == Step.Gather)
             {
-                if (id == ItemIds.Stick && !saidStick) { saidStick = true; hud.Say("바싹 마른 나뭇가지. 잘 타겠다."); }
-                if (id == ItemIds.Grass && !saidGrass) { saidGrass = true; hud.Say("마른 풀이다. 작은 불씨를 키우기 좋겠어."); }
-                if (id == ItemIds.Stone && !saidStone) { saidStone = true; hud.Say("둥근 돌. 불이 번지지 않게 둘러야지."); }
+                if (id == ItemIds.Stick && !saidStick) { saidStick = true; ItemShowcase.SayInCard(id, "바싹 마른 나뭇가지. 잘 타겠다."); }
+                if (id == ItemIds.Grass && !saidGrass) { saidGrass = true; ItemShowcase.SayInCard(id, "마른 풀이다. 작은 불씨를 키우기 좋겠어."); }
+                if (id == ItemIds.Stone && !saidStone) { saidStone = true; ItemShowcase.SayInCard(id, "둥근 돌. 불이 번지지 않게 둘러야지."); }
                 if (HasAll())
                 {
                     CurrentStep = Step.Build;

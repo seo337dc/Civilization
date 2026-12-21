@@ -91,11 +91,11 @@ HUD는 `HUD.cs`가 실행 중에 uGUI로 모두 만든다 (Screen Space Overlay,
 - **가방 창 (I 키)**: 배낭을 주운 뒤(`Inventory.HasBag`)부터 열린다. 5×3 칸, 절차적으로 그린 아이콘, 오른쪽에 이름/개수/설명. I나 Esc로 닫는다.
 - **아이템 획득 카드 (`ItemShowcase`)**: 어떤 아이템이든 처음 얻으면 화면을 어둡게 하고 3D 모델을 돌려 보여 준다. 드래그나 A/D로 돌리고 E/Space/Enter/Esc로 닫는다. 바이오하자드 4의 획득 화면 느낌을 참고했다.
   - 새 아이템을 추가할 때 할 일: ① `ItemIds`에 상수, `DisplayName`, `Describe` 추가 ② `HUD.IconPixel`에 가방 아이콘 ③ `ItemStageBuilder`에 `StageXxx()` 모델 추가. 모델 이름이 아이템 id와 같아야 카드가 뜬다.
-  - 디렉터 코루틴 안에서 아이템을 줄 때는 `Inventory.Add` 다음에 `yield return ItemShowcase.WaitIdle();`로 카드가 닫힐 때까지 기다린다. 가방에 넣지 않는 물건은 `ItemShowcase.Present(id)`.
+  - **아이템 장면은 카드가 먼저다.** 디렉터가 아이템을 줄 때는 `ItemShowcase.DeferRecord(id)` → `yield return ItemShowcase.OpenHeld(id)`로 카드를 먼저 띄워 붙잡아 두고, 장면 대사를 `CardLine()`(= `hud.CardSay()`)으로 카드 안에서 보여 준 뒤, 가방에 넣을 물건이면 `Inventory.Add`(카드가 이미 떴으니 두 번 뜨지 않는다), `yield return ItemShowcase.Release()`, `ItemShowcase.RecordNow(id)` 순서로 쓴다. 배낭, 과자 봉지, 통조림, 소금, 주방칼이 모두 이 방식이다. 줍기처럼 디렉터 밖에서 얻는 물건의 한마디는 `ItemShowcase.SayInCard(id, text)`로 넘기면 그 카드 안에서 나온다(EP.1 재료). 카드가 떠 있는 동안 일반 자막은 멈춰서 기다린다.
 - **클로즈업 장면 + 기록 (`HUD.Scene.cs`, `HUD.Journal.cs`, `Journal.cs`)**: 스토리 지점을 조사하면 화면이 위아래 검은 띠가 있는 클로즈업으로 바뀌고, 대사는 아래 자막 대신 오른쪽 열에 한 줄씩 쌓인다(이전 줄은 흐리게). 대상은 화면 왼쪽에 두고 오른쪽을 대사 자리로 비운다. 장면 중 `Snapshot()`으로 대상을 정면에 놓고 찍은 그림과 대사를 `Journal.Add()`로 기록에 남기면 "J 기록에 남겼다" 알림이 뜬다. J 키로 기록 창(왼쪽 목록, 오른쪽 그림과 대사)을 연다. 기록은 `persistentDataPath/Records`에 `records.json`과 장면별 PNG로도 저장된다.
-  - 아이템도 처음 얻을 때마다 기록 한 장이 된다. 그림은 획득 카드의 모델을 찍은 것, 대사는 HUD가 모아 둔 "장면이 시작된 뒤 나온 대사"(`hud.BeginTranscript()` 이후)와 아이템 설명이다. 디렉터의 스토리 장면은 시작할 때 `BeginTranscript()`를 부른다. 카드가 먼저 뜨고 대사가 나중에 나오는 경우(배낭)는 `ItemShowcase.DeferRecord(id)`로 미뤘다가 대사 뒤에 `ItemShowcase.RecordNow(id)`.
-  - 가방에 넣지 않고 보기만 하는 물건(썩은 통조림 `ItemIds.Can`, 빈 과자 봉지 `ItemIds.Snack`)도 `ItemShowcase.Present(id)`로 카드를 띄운다. 카드 머리말과 기록의 장소는 `ItemIds.Header(id)`("살펴본 물건" / "새로 얻은 물건"). 모델은 `ItemStageBuilder`의 `Stage*`에 추가한다.
-  - 대사 표시 시간은 스크립트에 적힌 초에 `HUD.TextPace`(기본 0.78)를 곱한다. 전체 속도는 이 값 하나로 조절한다.
+  - 아이템도 처음 얻을 때마다 기록 한 장이 된다. 그림은 획득 카드의 모델을 찍은 것, 대사는 HUD가 모아 둔 "장면이 시작된 뒤 나온 대사"(`hud.BeginTranscript()` 이후)와 아이템 설명이다. 디렉터의 스토리 장면은 시작할 때 `BeginTranscript()`를 부른다.
+  - 가방에 넣지 않고 보기만 하는 물건(썩은 통조림 `ItemIds.Can`, 빈 과자 봉지 `ItemIds.Snack`)도 같은 방식으로 카드를 띄운다. 카드 머리말과 기록의 장소는 `ItemIds.Header(id)`("살펴본 물건" / "새로 얻은 물건"). 모델은 `ItemStageBuilder`의 `Stage*`에 추가한다. 대사는 설명 자리에 나오고, 끝나면 설명과 "E 확인"이 나온다. 선택지는 `hud.CardPrompt()`.
+  - 대사 표시 시간은 스크립트에 적힌 초에 `HUD.TextPace`(기본 0.6)를 곱한다. 전체 속도는 이 값 하나로 조절한다. 스페이스바를 누르면 지금 대사를 바로 넘긴다(창이 열려 있을 때와 카드를 닫은 그 입력은 무시).
   - 기록 창은 대사가 9줄을 넘으면 그림을 줄여 모든 줄이 들어가게 한다(`LayoutJournalPage`).
   - 새 장면을 만들 때: 빌더에 카메라 위치(`CloseCam`)와 소품 동작 컴포넌트를 만들고, 디렉터에서 `BeginCloseUp()` → `hud.SceneSay()` 여러 줄 → `Snapshot()` → `Journal.Add()` → `EndCloseUp()` 순서로 쓴다. 지금은 이 방식을 쓰는 장면이 없다(과자 봉지는 아이템 카드로 바뀌었다). 도구만 남겨 두었다.
 - 전체 화면 창이 떠 있는 동안에는 `UIState.Modal = true`. 이동, 상호작용, 마우스 시점이 멈추고 커서가 보인다. 닫을 때 `UIState.ClosedFrame`을 기록해 같은 Esc 입력으로 커서가 풀리지 않게 한다.
