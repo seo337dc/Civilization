@@ -693,15 +693,33 @@ namespace Civ
             yield return Line("성냥도 라이터도 없다. 비벼서 붙이는 수밖에.", 3.4f);
             yield return Line(N("세상이 멸망한 지 50년."), 3f);
             yield return Line(N("이제 내 손으로, 첫 번째 불을 피우러 간다."), 3.6f);
-            yield return new WaitForSeconds(0.6f);
+            yield return new WaitForSeconds(0.4f);
+
+            // the series title over the ruins: the camera cranes up and back while 「문명」 settles in
+            Vector3 camFrom = cam.cinePos;
+            Vector3 camTo = pt.position + new Vector3(-6.5f, 6.5f, -14f);
+            Vector3 lookAt = pt.position + Vector3.up * 2.6f;
+            StartCoroutine(Crane(camFrom, camTo, lookAt, 7f));
+            yield return new WaitForSeconds(1.2f);
+            yield return hud.ShowSeriesTitle(2.8f);
+            yield return new WaitForSeconds(3.2f);
             yield return hud.FadeTo(1f, 2.5f);
-            yield return hud.ShowTitle("EP.0", "깨어남", 2f);
-            yield return new WaitForSeconds(2f);
+            yield return new WaitForSeconds(0.6f);
             bool hasNext = SceneManager.GetActiveScene().buildIndex + 1 < SceneManager.sceneCountInBuildSettings;
             string keys = (hasNext ? "Enter  EP.1 첫 번째 불        " : "") + "R  다시 하기        Esc  종료";
-            yield return hud.ShowFooter($"다음 이야기 · EP.1 첫 번째 불\n\n<size=22><color=#9a9a9a>{keys}</color></size>");
+            yield return hud.ShowFooter($"다음 이야기 · EP.1 첫 번째 불\n\n<size=22><color=#9a9a9a>{keys}</color></size>", 1.5f, -300f);
             canLeave = true;
             Finished = true;
+        }
+
+        IEnumerator Crane(Vector3 from, Vector3 to, Vector3 lookAt, float seconds)
+        {
+            for (float t = 0f; t < seconds && cam.cinematic; t += Time.deltaTime)
+            {
+                cam.cinePos = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / seconds));
+                cam.cineRot = Quaternion.LookRotation(lookAt - cam.cinePos);
+                yield return null;
+            }
         }
 
         static void Quit()

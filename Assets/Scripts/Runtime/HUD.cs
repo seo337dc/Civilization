@@ -109,6 +109,8 @@ namespace Civ
             titleBig = MakeText("Big", title, 96, TextAnchor.MiddleCenter, Color.white);
             Place(titleBig.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(1400, 130));
 
+            BuildSeriesTitle(root);
+
             footer = MakeText("Footer", root, 28, TextAnchor.MiddleCenter, new Color(0.85f, 0.85f, 0.85f));
             Place(footer.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -180), new Vector2(1400, 160));
             footerGroup = footer.gameObject.AddComponent<CanvasGroup>();
@@ -1022,9 +1024,69 @@ namespace Civ
             yield return Fade(titleGroup, 1f, seconds);
         }
 
-        public IEnumerator ShowFooter(string text, float seconds = 1.5f)
+        // ------------------------------------------------------------------ series title 「문명」
+
+        CanvasGroup seriesGroup;
+        RectTransform seriesRoot;
+        public bool SeriesTitleUp => seriesGroup && seriesGroup.alpha >= 1f;
+
+        /// <summary>The big weathered 「문명」 laid straight over the picture, with the arc name under it.</summary>
+        void BuildSeriesTitle(Transform root)
+        {
+            seriesRoot = new GameObject("SeriesTitle", typeof(RectTransform)).GetComponent<RectTransform>();
+            seriesRoot.SetParent(root, false);
+            Stretch(seriesRoot);
+            seriesGroup = seriesRoot.gameObject.AddComponent<CanvasGroup>();
+            seriesGroup.alpha = 0f;
+            seriesGroup.blocksRaycasts = false;
+
+            var big = MakeText("Big", seriesRoot, 168, TextAnchor.MiddleCenter, new Color(0.84f, 0.84f, 0.82f, 0.86f));
+            big.fontStyle = FontStyle.Bold;
+            big.text = "「문명」";
+            Place(big.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 70), new Vector2(1400, 230));
+            Weather(big, 3f);
+
+            var sub = MakeText("Sub", seriesRoot, 58, TextAnchor.MiddleCenter, new Color(0.92f, 0.86f, 0.76f, 0.92f));
+            sub.fontStyle = FontStyle.Bold;
+            sub.text = "남유기";
+            Place(sub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -88), new Vector2(1000, 80));
+            Weather(sub, 2f);
+
+            var tag = MakeText("Tagline", seriesRoot, 30, TextAnchor.MiddleCenter, new Color(0.8f, 0.8f, 0.78f, 0.9f));
+            tag.text = "생존을 위해 남쪽을 떠나는 여행";
+            Place(tag.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -150), new Vector2(1000, 50));
+            Weather(tag, 1.5f);
+        }
+
+        static void Weather(Text t, float d)
+        {
+            var o = t.gameObject.AddComponent<Outline>();
+            o.effectColor = new Color(0.05f, 0.05f, 0.07f, 0.55f);
+            o.effectDistance = new Vector2(d, -d);
+            var s = t.gameObject.AddComponent<Shadow>();
+            s.effectColor = new Color(0f, 0f, 0f, 0.5f);
+            s.effectDistance = new Vector2(d * 2f, -d * 2f);
+        }
+
+        /// <summary>Fades the series title in over the scene while it settles from a slight zoom.</summary>
+        public IEnumerator ShowSeriesTitle(float seconds = 2.5f)
+        {
+            float from = seriesGroup.alpha;
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / seconds);
+                seriesGroup.alpha = Mathf.Lerp(from, 1f, k);
+                seriesRoot.localScale = Vector3.one * Mathf.Lerp(1.06f, 1f, k);
+                yield return null;
+            }
+            seriesGroup.alpha = 1f;
+            seriesRoot.localScale = Vector3.one;
+        }
+
+        public IEnumerator ShowFooter(string text, float seconds = 1.5f, float y = -180f)
         {
             footer.text = text;
+            footer.rectTransform.anchoredPosition = new Vector2(0f, y);
             yield return Fade(footerGroup, 1f, seconds);
         }
 

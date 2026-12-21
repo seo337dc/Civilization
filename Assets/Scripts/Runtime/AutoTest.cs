@@ -278,10 +278,12 @@ namespace Civ
 
             Teleport(cc, new Vector3(7f, 0.2f, 107.5f));
             t0 = Time.time;
-            bool endShot = false;
+            bool endShot = false, seriesShot = false;
+            var endHud = FindFirstObjectByType<HUD>();
             while (!dir.Finished)
             {
                 if (!endShot && Time.time - t0 > 8f) { endShot = true; yield return Snap("ep0_11_outside"); }
+                if (!seriesShot && endHud && endHud.SeriesTitleUp) { seriesShot = true; yield return Snap("ep0_11_series"); }
                 if (Time.time - t0 > 150f) { Fail("EP0 ending never finished"); yield break; }
                 yield return null;
             }
