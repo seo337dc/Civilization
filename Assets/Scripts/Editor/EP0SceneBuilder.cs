@@ -293,7 +293,7 @@ namespace CivEditor
             GrassTuft(t, new Vector3(0.3f, 0f, 0.2f), mGrass, 6);
             AddExamine(root, "멈춘 시계", 3f, new Vector3(0.6f, 2.2f, 0f),
                 "시계가 멈춰 있다.",
-                "바늘은 녹슬어 움직이지 않는다. 언제부터 멈춰 있었을까.");
+                "바늘이 녹슬어 꼼짝도 않는다. 언제부터 이랬을까.");
         }
 
         // ============================================================ the backpack

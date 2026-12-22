@@ -152,7 +152,7 @@ namespace Civ
             if (!skipIntro)
             {
                 yield return new WaitForSeconds(1.2f);
-                yield return Line(N("세상이 멸망한 지, 50년."), 3.2f);
+                yield return Line(N("세상이 멸망한 지 50년."), 3.2f);
                 StartCoroutine(hud.FadeTo(0f, 6f));
                 cam.cinePos = hip + Vector3.up * 3.2f + pt.right * 1.6f + pt.forward * 1.4f;
                 cam.cineRot = Quaternion.LookRotation(hip - cam.cinePos);
@@ -168,7 +168,7 @@ namespace Civ
 
             yield return LookAndSay(-50f, "여긴… 어디지?");
             yield return LookAndSay(45f, "아무도 없어?");
-            yield return LookAndSay(0f, "왜 나 혼자지?");
+            yield return LookAndSay(0f, "……나 혼자야?");
 
             yield return Tween(v => player.GetUp = v, 0.35f, 1f, 2.8f);
             player.GetUp = -1f;
@@ -314,7 +314,7 @@ namespace Civ
             yield return CardLine("낡았어도 아직 쓸 만해.", 3f);
             yield return CardLine("……배고프다.", 2.6f);
             yield return CardLine(N("마지막으로 무얼 먹었는지조차 기억나지 않는다."), 3.4f);
-            yield return CardLine(N("속이 쓰리다 못해 등가죽에 들러붙는다."), 3.6f);
+            yield return CardLine(N("뱃가죽이 등에 들러붙는다."), 3.6f);
             yield return ItemShowcase.Release();
             ItemShowcase.RecordNow(ItemIds.Backpack);
             SetInputs(true);
@@ -343,8 +343,8 @@ namespace Civ
             foreach (var e in FindObjectsByType<Examine>(FindObjectsSortMode.None))
                 if (!string.IsNullOrEmpty(e.id) && e != drawer && e != storage && e != paper) e.SetLocked(false);
             UpdateObjective();
-            hud.Say(N("50년 동안 갇혀 있던 서늘하고 퀴퀴한 공기가 훅 밀려온다."), 3.6f);
-            hud.Say(N("발밑에서 깨진 타일과 유리 조각이 바스러진다."), 3.2f);
+            hud.Say(N("오래 갇혀 있던 서늘하고 퀴퀴한 공기가 훅 밀려온다."), 3.6f);
+            hud.Say(N("발밑에서 깨진 타일과 유리 조각이 버석거린다."), 3.2f);
             Busy = false;
             yield break;
         }
@@ -358,8 +358,8 @@ namespace Civ
             switch (e.id)
             {
                 case "showcase":
-                    yield return Line("문이 벌어진 채 멈춘 냉장 쇼케이스.", 3f);
-                    yield return Line("말라붙은 갈색 얼룩에 깨진 플라스틱 트레이뿐.", 3.4f);
+                    yield return Line("냉장 쇼케이스. 문이 열린 채 그대로네.", 3f);
+                    yield return Line("안엔 말라붙은 갈색 얼룩이랑 깨진 트레이뿐.", 3.4f);
                     break;
 
                 case "snack":
@@ -369,8 +369,8 @@ namespace Civ
                 case "grain":
                     SetInputs(false);
                     Face(e.transform.position);
-                    yield return Line("쌀과 밀가루가 놓였을 나무 받침이 시커멓게 썩어 내려앉았다.", 3.6f);
-                    yield return Line("자루를 들추자 흙과 뒤섞인 잿빛 잔해가 부스러진다.", 3.4f);
+                    yield return Line("쌀이랑 밀가루 받치던 나무판이 시커멓게 썩어 내려앉았어.", 3.6f);
+                    yield return Line("자루를 들추니 잿빛 가루가 흙이랑 뒤섞여 있어.", 3.4f);
                     yield return Line(N("싹이 텄다가 곰팡이에 먹혔다. 이젠 그냥 흙이다."), 3.6f);
                     SetInputs(true);
                     break;
@@ -395,7 +395,7 @@ namespace Civ
                     SetInputs(false);
                     Face(e.transform.position);
                     yield return Line("혹시… 라이터나 성냥 하나쯤은.", 2.8f);
-                    yield return Line("삭은 영수증 뭉치에 푸른 가루 핀 건전지. 쥐들이 모아 둔 쓰레기뿐.", 4f);
+                    yield return Line("삭은 영수증 뭉치랑 푸른 가루가 핀 건전지뿐.", 3.4f);
                     yield return Line("다른 칸도 마찬가지다.", 2.4f);
                     yield return Line("안쪽 창고까지 뒤져 보면 뭔가 나오지 않을까?", 3.4f);
                     SetInputs(true);
@@ -479,9 +479,8 @@ namespace Civ
             // behind the card he has lifted it: the crumbs spill and the empty bag ends up on the floor
             if (s) { StartCoroutine(s.Spill()); s.Drop(); }
             yield return CardLine("선반 끝에 걸린 알루미늄 포장. 바삭한 감자 그림…", 3f);
-            yield return CardLine("들어 올리자 삭은 바닥이 힘없이 허물어진다.", 3f);
+            yield return CardLine("들어 올리니까 삭은 바닥이 그냥 허물어져.", 3f);
             yield return CardLine("텅 비었다. 쥐들이 다 갉아먹었어.", 2.8f);
-            yield return CardLine(N("봉지는 멀쩡한데, 안에 든 건 흔적도 없다."), 3.2f);
             yield return ItemShowcase.Release();
             ItemShowcase.RecordNow(ItemIds.Snack);
             SetInputs(true);
@@ -493,14 +492,14 @@ namespace Civ
             Face(e.transform.position);
             ItemShowcase.DeferRecord(ItemIds.Can);
             yield return ItemShowcase.OpenHeld(ItemIds.Can);
-            yield return CardLine(N("숨을 죽이고, 먼지 구덩이 속으로 팔을 깊숙이 뻗는다."), 3.4f);
+            yield return CardLine(N("숨을 죽이고 먼지 더미 속으로 팔을 깊숙이 뻗는다."), 3.4f);
             yield return CardLine("손끝에… 차갑고 단단한 게 걸린다.", 3f);
             yield return CardLine("통조림이다. 흐릿한 햄 그림. 묵직해. 안 비었어.", 3.6f);
             yield return CardLine(N("입안에 침이 고인다. 짭짤하고 기름진 고기 맛이 떠오른다."), 3.6f);
             yield return CardLine(N("당장 뜯어서 털어 넣고 싶다. 그런데 손이 먼저 멈춘다."), 4.2f);
-            yield return CardLine("깨진 천장으로 드는 빛에 비춰 본다.", 2.6f);
-            yield return CardLine("이음매를 따라 붉은 녹이 깊다. 한쪽엔 바늘구멍만 한 틈. 밀봉이 깨졌어.", 4f);
-            yield return CardLine("옆 틈에서 찾은 다른 캔은 뚜껑이 볼록하게 부풀어 있다.", 3.8f);
+            yield return CardLine("잠깐, 빛에 좀 비춰 보자.", 2.6f);
+            yield return CardLine("이음매에 녹이 깊어. 바늘구멍만 한 틈도 있고. 밀봉이 깨졌어.", 4f);
+            yield return CardLine("옆 캔은 아예 뚜껑이 볼록하게 부풀었어.", 3.4f);
 
             AwaitingChoice = true;
             choiceMade = false;
@@ -516,10 +515,10 @@ namespace Civ
                 yield return CardLine("……아니.", 1.8f);
                 yield return CardLine("부푼 캔은 절대 열면 안 돼.", 2.8f);
             }
-            yield return CardLine(N("안에서 균이 자라 가스를 뿜은 거다. 보툴리누스균."), 4f);
-            yield return CardLine(N("냄새도 맛도 없다. 조금만 먹어도 신경이 마비된다."), 3.8f);
-            yield return CardLine(N("밀봉이 깨진 이상, 손에 쥔 이 묵직한 캔은 독 덩어리다."), 3.8f);
-            yield return CardLine("배는 아직도 쓰리다. 그래도… 내려놓는다.", 3.6f);
+            yield return CardLine(N("안에서 균이 자라 가스가 찼다. 보툴리누스균이다."), 4f);
+            yield return CardLine(N("냄새도 맛도 없다. 한 입이면 신경이 마비된다."), 3.8f);
+            yield return CardLine(N("부풀지만 않았을 뿐, 손에 든 캔도 마찬가지다."), 3.8f);
+            yield return CardLine("아깝다. 그래도… 내려놓자.", 3f);
             yield return ItemShowcase.Release();
             ItemShowcase.RecordNow(ItemIds.Can);
             SetInputs(true);
@@ -533,13 +532,13 @@ namespace Civ
             ItemShowcase.DeferRecord(ItemIds.Salt);
             yield return ItemShowcase.OpenHeld(ItemIds.Salt);
             yield return CardLine("틀어진 합판 문 안쪽에… 두꺼운 유리병 하나.", 3.2f);
-            yield return CardLine("먼지를 닦아내자 하얀 알갱이가 비친다.", 3.2f);
+            yield return CardLine("먼지를 닦으니 하얀 알갱이가 보여.", 3.2f);
             yield return CardLine("'식용 정제염'. 금도 안 갔고, 뚜껑도 단단히 닫혀 있어.", 3.8f);
             yield return CardLine(N("소금은 썩지 않는다. 습기만 피하면 몇백 년도 간다."), 4.4f);
-            yield return CardLine(N("오늘 처음 건진 멀쩡한 물건이다."), 3.2f);
+            yield return CardLine(N("입에 넣을 수 있는 건 이게 처음이다."), 3.2f);
             yield return CardLine("…정작 뿌려 먹을 고기 한 점 없지만.", 2.8f);
             yield return CardLine("그래도 두고 갈 순 없지.", 2.4f);
-            yield return CardLine(N("배낭을 벗고, 낡은 천으로 감싸 가장 깊은 곳에 단단히 넣는다."), 3.4f);
+            yield return CardLine(N("배낭을 벗고, 낡은 천에 싸서 맨 아래 깊숙이 넣는다."), 3.4f);
             interactor.Inventory.Add(ItemIds.Salt, 1);   // already seen by the card, so no second one
             yield return ItemShowcase.Release();
             ItemShowcase.RecordNow(ItemIds.Salt);
@@ -554,14 +553,14 @@ namespace Civ
             bool trial = paper && paperCut;
             ItemShowcase.DeferRecord(ItemIds.Knife);
             yield return ItemShowcase.OpenHeld(ItemIds.Knife);
-            yield return CardLine("무너진 철제 선반 밑에… 플라스틱 포장된 주방칼.", 3.2f);
-            yield return CardLine(N("포장을 뜯고 날을 천천히 뽑아낸다. 서걱."), 3.6f);
+            yield return CardLine("무너진 철제 선반 밑에… 포장도 안 뜯은 주방칼.", 3.2f);
+            yield return CardLine(N("포장을 뜯고 날을 천천히 뽑아낸다."), 3.6f);
             yield return CardLine("얼룩은 좀 있어도 이 빠진 데 없고, 손잡이도 멀쩡해.", 3.8f);
-            yield return CardLine(N("맨손으론 못 꺾던 나무도 벨 수 있다. 덫도, 덩굴 밧줄도."), 4.4f);
+            yield return CardLine(N("이거면 나무도 베고, 덫이나 덩굴 밧줄도 만들 수 있다."), 4.4f);
             interactor.Inventory.Add(ItemIds.Knife, 1);
             if (trial)
             {
-                yield return CardLine("그런데 50년이나 묵은 날이다. 정말 들까?", 3.2f);
+                yield return CardLine("근데 이렇게 묵은 날이 정말 들까?", 3.2f);
                 yield return CardLine("저 상자 위에 전단지가 있네. 한번 그어 보자.", 3.2f);
             }
             yield return ItemShowcase.Release();
@@ -630,8 +629,8 @@ namespace Civ
             StartCoroutine(hud.FadeTo(0f, 2.2f));
             yield return Line(N("깨진 천장으로 들던 하얀 빛이 붉게 물들어 있다."), 3.6f);
             yield return Line("해가… 지고 있어.", 2.4f);
-            yield return Line(N("조금만 더, 하다가 낮을 다 써 버렸다."), 3.8f);
-            yield return Line(N("어두워지면 철골도 안 보인다. 들개도 나오고, 춥다."), 4f);
+            yield return Line(N("'조금만 더' 하다가 하루를 다 써 버렸다."), 3.8f);
+            yield return Line(N("어두워지면 발밑 철골도 안 보인다. 들개도 나오고, 추워진다."), 4f);
             yield return Line("나가야 해. 지금 당장.", 2.2f);
             CurrentStage = Stage.Escape;
             SetInputs(true);
@@ -687,12 +686,10 @@ namespace Civ
 
             yield return Line(N("차가운 저녁 바람이 땀에 젖은 목덜미를 친다."), 3.6f);
             yield return Line(N("해는 이미 폐허의 능선 너머로 반쯤 가라앉았다."), 3.4f);
-            yield return Line("배는 여전히 고프다. 빵 한 조각도 건지지 못했다.", 3.4f);
-            yield return Line("그래도 배낭엔 썩지 않는 소금이랑 날 선 칼이 있다.", 3.8f);
+            yield return Line("배 채울 건 끝내 하나도 못 건졌어.", 3f);
             yield return Line("바람 피할 곳부터 찾자. 어둠이랑 추위를 쫓을 불도.", 4f);
             yield return Line("성냥도 라이터도 없다. 비벼서 붙이는 수밖에.", 3.4f);
-            yield return Line(N("세상이 멸망한 지 50년."), 3f);
-            yield return Line(N("이제 내 손으로, 첫 번째 불을 피우러 간다."), 3.6f);
+            yield return Line(N("이제 맨손으로 첫 번째 불을 피우러 간다."), 3.6f);
             yield return new WaitForSeconds(0.4f);
 
             // the series title over the ruins: the camera cranes up and back while 「문명」 settles in

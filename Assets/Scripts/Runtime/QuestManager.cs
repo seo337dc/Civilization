@@ -42,9 +42,9 @@ namespace Civ
         {
             if (CurrentStep == Step.Gather)
             {
-                if (id == ItemIds.Stick && !saidStick) { saidStick = true; ItemShowcase.SayInCard(id, "바싹 마른 나뭇가지. 잘 타겠다."); }
-                if (id == ItemIds.Grass && !saidGrass) { saidGrass = true; ItemShowcase.SayInCard(id, "마른 풀이다. 작은 불씨를 키우기 좋겠어."); }
-                if (id == ItemIds.Stone && !saidStone) { saidStone = true; ItemShowcase.SayInCard(id, "둥근 돌. 불이 번지지 않게 둘러야지."); }
+                if (id == ItemIds.Stick && !saidStick) { saidStick = true; ItemShowcase.SayInCard(id, "바싹 말랐네. 잘 타겠다."); }
+                if (id == ItemIds.Grass && !saidGrass) { saidGrass = true; ItemShowcase.SayInCard(id, "바스락거린다. 금방 붙겠어."); }
+                if (id == ItemIds.Stone && !saidStone) { saidStone = true; ItemShowcase.SayInCard(id, "둥글고 묵직하다. 손에 꽉 차네."); }
                 if (HasAll())
                 {
                     CurrentStep = Step.Build;
@@ -59,7 +59,7 @@ namespace Civ
             if (s == FirePit.State.Built)
             {
                 CurrentStep = Step.Ignite;
-                hud.Say("이제… 불을 붙여야 한다.");
+                hud.Say("자리는 됐다. 이제 불만 붙이면 돼.");
                 hud.Say("마른 풀 위에서 나뭇가지를 힘껏 비비자.", 3f);
             }
             else if (s == FirePit.State.Lit)
@@ -81,10 +81,10 @@ namespace Civ
                         Line(ItemIds.Stone, firePit.needStones));
                     break;
                 case Step.Build:
-                    hud.SetObjective("빈터에 모닥불 자리를 만들자", "<color=#bdbdbd>고가도로 앞, 길 왼편의 공터</color>");
+                    hud.SetObjective("빈터에 모닥불 자리를 만들자", "<color=#bdbdbd>고가도로 앞, 길 왼편 빈터</color>");
                     break;
                 case Step.Ignite:
-                    hud.SetObjective("불을 붙이자", "<color=#bdbdbd>[E]를 길게 눌러 나무를 비비기</color>");
+                    hud.SetObjective("불을 붙이자", "<color=#bdbdbd>[E]를 길게 눌러 나무 비비기</color>");
                     break;
                 default:
                     hud.SetObjective(null, null);

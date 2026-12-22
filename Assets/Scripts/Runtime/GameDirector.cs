@@ -53,11 +53,11 @@ namespace Civ
             warmth.Paused = true;
             hud.SetFade(1f);
             yield return new WaitForSeconds(1.2f);
-            yield return hud.SayAndWait("세상이 멸망했습니다.", 3f);
-            StartCoroutine(hud.FadeTo(0f, 5f));
-            yield return hud.SayAndWait("도시는 침묵했고, 사람들은 사라졌습니다.", 3.5f);
-            yield return hud.SayAndWait("남은 건… 나 하나.", 3f);
-            yield return hud.SayAndWait("해가 지기 전에, 불을 피워야 한다.", 3.5f);
+            // picks up right where EP.0 ends (out of the mart at dusk), so no recap and no control hints again
+            StartCoroutine(hud.FadeTo(0f, 3f));
+            yield return new WaitForSeconds(1.2f);
+            yield return hud.SayAndWait("<color=#e8c98a><i>고가도로 앞, 길 왼편에 바람이 덜 드는 빈터가 있다.</i></color>", 3.5f);
+            yield return hud.SayAndWait("저기다. 땔감부터 모으자.", 3f);
             hud.BeginTranscript();
 
             SetInputs(true);
@@ -65,7 +65,6 @@ namespace Civ
             hud.statsVisible = true;
             duskRunning = true;
             quest.BeginGather();
-            hud.ShowHint("WASD 이동    마우스 시점    Shift 달리기    Space 점프    E 상호작용    Esc 커서 해제", 12f);
         }
 
         public void PlayEnding()
@@ -103,8 +102,8 @@ namespace Civ
 
             yield return hud.SayAndWait("불이 붙었다.", 3f);
             yield return hud.SayAndWait("…따뜻하다.", 3f);
-            yield return hud.SayAndWait("아주 먼 옛날, 처음 불을 손에 넣은 누군가도 이런 기분이었을까.", 4.5f);
-            yield return hud.SayAndWait("이 작은 불부터, 다시 시작이다.", 3.5f);
+            yield return hud.SayAndWait("맨 처음 불을 피운 사람도 이렇게 손이 떨렸을까.", 4.5f);
+            yield return hud.SayAndWait("꺼뜨리지 말자. 여기서 다시 시작하는 거야.", 3.5f);
             yield return new WaitForSeconds(2f);
             yield return hud.FadeTo(1f, 3f);
             yield return hud.ShowTitle("EP.1", "첫 번째 불", 2f);
@@ -128,7 +127,7 @@ namespace Civ
             if (!ended && !saidCold && warmth && !warmth.Paused && warmth.Normalized < 0.3f)
             {
                 saidCold = true;
-                hud.Say("몸이 식어간다… 서둘러야 해.");
+                hud.Say("몸이 식는다. 서둘러야 해.");
             }
 
             var kb = Keyboard.current;
