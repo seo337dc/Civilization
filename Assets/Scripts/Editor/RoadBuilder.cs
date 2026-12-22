@@ -18,12 +18,9 @@ namespace CivEditor
 
         static void CreateRoadMaterials()
         {
-            var asA = SaveTex(AsphaltTexture(1024, out var asH), "AsphaltAlbedo");
-            var asN = SaveTex(NormalFromHeight(asH, 1024, 3f), "AsphaltNormal");
-            var paA = SaveTex(PavingTexture(512, out var paH), "PavingAlbedo");
-            var paN = SaveTex(NormalFromHeight(paH, 512, 4f), "PavingNormal");
-            var coA = SaveTex(ConcreteTexture(512, out var coH), "ConcreteAlbedo");
-            var coN = SaveTex(NormalFromHeight(coH, 512, 3f), "ConcreteNormal");
+            var (asA, asN) = SaveSurface("Asphalt", AsphaltTexture(1024, out var asH), asH, 3f);
+            var (paA, paN) = SaveSurface("Paving", PavingTexture(512, out var paH), paH, 4f);
+            var (coA, coN) = SaveSurface("Concrete", ConcreteTexture(512, out var coH), coH, 3f);
 
             mAsphaltT = TexMat("AsphaltT", asA, asN, Color.white, 6f, 0.1f);
             mPavingT = TexMat("PavingT", paA, paN, Color.white, 2.4f, 0.08f);
@@ -46,39 +43,15 @@ namespace CivEditor
 
         // ============================================================ textures
 
-        /// <summary>Tileable Worley: distance to nearest and second-nearest feature point (cells wrap with `period`).</summary>
-        static void Worley(float u, float v, int period, int seed, out float f1, out float f2)
-        {
-            float x = u * period, y = v * period;
-            int cx = Mathf.FloorToInt(x), cy = Mathf.FloorToInt(y);
-            f1 = f2 = 9f;
-            for (int j = -1; j <= 1; j++)
-            for (int i = -1; i <= 1; i++)
+        static Texture2D AsphaltTexture(int n, out float[] height) =>
+            PaintTex(NewTex(n, n, 8), out height, (int x, int y, float u, float v, out float h) =>
             {
-                int gx = cx + i, gy = cy + j;
-                int wx = ((gx % period) + period) % period, wy = ((gy % period) + period) % period;
-                float px = gx + Hash(wx, wy, seed), py = gy + Hash(wx, wy, seed + 1);
-                float d = Mathf.Sqrt((px - x) * (px - x) + (py - y) * (py - y));
-                if (d < f1) { f2 = f1; f1 = d; }
-                else if (d < f2) f2 = d;
-            }
-        }
-
-        static Texture2D AsphaltTexture(int n, out float[] height)
-        {
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 };
-            var px = new Color[n * n];
-            height = new float[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float tone = 0.25f + (Fbm(u, v, 6, 4, 201) - 0.5f) * 0.09f;
                 tone *= Mathf.Lerp(0.84f, 1.14f, Fbm(u, v, 2, 3, 202));            // worn / darker lanes
                 float agg = Hash(x, y, 203);
                 float grain = VNoise(u, v, 256, 204);
                 tone += (grain - 0.5f) * 0.05f;
-                float h = 0.6f + (grain - 0.5f) * 0.3f;
+                h = 0.6f + (grain - 0.5f) * 0.3f;
                 if (agg > 0.94f) { tone += 0.09f; h += 0.25f; }                   // exposed light stones
                 else if (agg < 0.06f) { tone -= 0.05f; h -= 0.15f; }
                 // meandering hairline cracks (open lines from a ridged, domain-warped noise), only in some regions;
@@ -92,25 +65,15 @@ namespace CivEditor
                 // oil / water stains
                 float stain = Fbm(u, v, 4, 3, 207);
                 tone *= Mathf.Lerp(1f, 0.72f, Mathf.SmoothStep(0.62f, 0.75f, stain));
-                px[y * n + x] = new Color(tone, tone * 0.985f, tone * 0.95f, 1f);
-                height[y * n + x] = h;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return new Color(tone, tone * 0.985f, tone * 0.95f, 1f);
+            });
 
         /// <summary>Square concrete paving slabs (4×4 per tile), uneven and cracked, mossy joints.</summary>
         static Texture2D PavingTexture(int n, out float[] height)
         {
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 };
-            var px = new Color[n * n];
-            height = new float[n * n];
             const int slabs = 4;
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+            return PaintTex(NewTex(n, n, 8), out height, (int x, int y, float u, float v, out float h) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float sx = u * slabs, sy = v * slabs;
                 int ix = Mathf.FloorToInt(sx), iy = Mathf.FloorToInt(sy);
                 float fx = sx - ix, fy = sy - iy;
@@ -119,7 +82,7 @@ namespace CivEditor
                 float nz = Fbm(u, v, 16, 3, 304);
                 float tone = Mathf.Lerp(0.5f, 0.64f, hs) * (0.9f + nz * 0.2f);
                 tone *= Mathf.Lerp(0.8f, 1.05f, Fbm(u, v, 2, 3, 305));
-                float h = 0.7f + ((hs2 - 0.5f) * (fx - 0.5f) + (hs3 - 0.5f) * (fy - 0.5f)) * 0.5f + (nz - 0.5f) * 0.15f;
+                h = 0.7f + ((hs2 - 0.5f) * (fx - 0.5f) + (hs3 - 0.5f) * (fy - 0.5f)) * 0.5f + (nz - 0.5f) * 0.15f;
                 Color c = new Color(tone, tone * 0.98f, tone * 0.93f);
                 if (hs2 > 0.7f)
                 {
@@ -135,27 +98,17 @@ namespace CivEditor
                     h = 0.1f;
                 }
                 c.a = 1f;
-                px[y * n + x] = c;
-                height[y * n + x] = h;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
+                return c;
+            });
         }
 
         /// <summary>Cast-in-place concrete: board-form lines, tie holes, stains.</summary>
-        static Texture2D ConcreteTexture(int n, out float[] height)
-        {
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 8 };
-            var px = new Color[n * n];
-            height = new float[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D ConcreteTexture(int n, out float[] height) =>
+            PaintTex(NewTex(n, n, 8), out height, (int x, int y, float u, float v, out float h) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float nz = Fbm(u, v, 8, 5, 401);
                 float tone = 0.56f + (nz - 0.5f) * 0.14f;
-                float h = 0.7f + (nz - 0.5f) * 0.3f;
+                h = 0.7f + (nz - 0.5f) * 0.3f;
                 float board = v * 8f;
                 float bf = board - Mathf.Floor(board);
                 if (bf < 0.012f || bf > 0.988f) { tone *= 0.8f; h -= 0.2f; }
@@ -166,24 +119,12 @@ namespace CivEditor
                 float streak = VNoise(u, 0.3f, 24, 403) * Fbm(u, v, 3, 2, 404);
                 tone *= Mathf.Lerp(1f, 0.7f, Mathf.SmoothStep(0.3f, 0.6f, streak));
                 tone *= Mathf.Lerp(0.85f, 1.05f, Fbm(u, v, 2, 3, 405));
-                px[y * n + x] = new Color(tone, tone * 0.985f, tone * 0.95f, 1f);
-                height[y * n + x] = h;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return new Color(tone, tone * 0.985f, tone * 0.95f, 1f);
+            });
 
-        static Texture2D NewDecal(int w, int h) => new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
-
-        static Texture2D MossDecalTexture(int n, int seed)
-        {
-            var t = NewDecal(n, n);
-            var px = new Color[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D MossDecalTexture(int n, int seed) =>
+            PaintTex(NewDecal(n, n), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float dx = u - 0.5f, dy = v - 0.5f;
                 float r = Mathf.Sqrt(dx * dx + dy * dy) * 2f;
                 float shape = Fbm(u, v, 4, 4, seed) * 1.2f - r * 0.75f;
@@ -192,16 +133,11 @@ namespace CivEditor
                 Color c = Color.Lerp(new Color(0.16f, 0.21f, 0.07f), new Color(0.3f, 0.35f, 0.12f), Fbm(u, v, 16, 3, seed + 9));
                 if (spot > 0.75f) c = Color.Lerp(c, new Color(0.38f, 0.33f, 0.16f), 0.5f);       // dry brown bits
                 c.a = a * (0.75f + spot * 0.25f);
-                px[y * n + x] = c;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return c;
+            });
 
         static Texture2D CrackDecalTexture(int w, int h, int seed)
         {
-            var t = NewDecal(w, h);
             var px = new Color[w * h];
             for (int i = 0; i < px.Length; i++) px[i] = new Color(0.05f, 0.045f, 0.04f, 0f);
             var r = new System.Random(seed);
@@ -231,68 +167,39 @@ namespace CivEditor
                 }
             }
             Walk(4f, h * 0.5f, 0f, w - 8f, 2.2f);
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
+            return FillTex(NewDecal(w, h), px);
         }
 
-        static Texture2D StainDecalTexture(int n, int seed)
-        {
-            var t = NewDecal(n, n);
-            var px = new Color[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D StainDecalTexture(int n, int seed) =>
+            PaintTex(NewDecal(n, n), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float dx = u - 0.5f, dy = v - 0.5f;
                 float r = Mathf.Sqrt(dx * dx + dy * dy) * 2f;
                 float a = Mathf.Clamp01((Fbm(u, v, 5, 4, seed) - r * 0.6f) * 2.2f);
-                px[y * n + x] = new Color(1f, 1f, 1f, a * a);
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return new Color(1f, 1f, 1f, a * a);
+            });
 
         /// <summary>Repaired asphalt patch: darker, rough-edged rectangle with a pale sealed seam.</summary>
-        static Texture2D PatchDecalTexture(int n, int seed)
-        {
-            var t = NewDecal(n, n);
-            var px = new Color[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D PatchDecalTexture(int n, int seed) =>
+            PaintTex(NewDecal(n, n), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float jag = (VNoise(u, v, 24, seed) - 0.5f) * 0.05f;
                 float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v)) + jag;
                 float tone = 0.16f + (VNoise(u, v, 128, seed + 1) - 0.5f) * 0.05f + (Hash(x, y, seed + 2) > 0.95f ? 0.06f : 0f);
                 Color c = new Color(tone, tone * 0.98f, tone * 0.96f, 1f);
                 if (edge < 0.03f) c = new Color(0.12f, 0.115f, 0.11f, edge < 0.012f ? 0f : 0.9f);   // tar seam
                 else if (edge < 0.05f) c.a = 0.95f;
-                px[y * n + x] = c;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return c;
+            });
 
-        static Texture2D PaintDecalTexture(int w, int h, int seed)
-        {
-            var t = NewDecal(w, h);
-            var px = new Color[w * h];
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
+        static Texture2D PaintDecalTexture(int w, int h, int seed) =>
+            PaintTex(NewDecal(w, h), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
                 float wear = Fbm(u, v * 4f % 1f, 4, 4, seed) * 0.6f + VNoise(u, v, 32, seed + 3) * 0.4f;
                 float edge = Mathf.Min(u, 1f - u) + (VNoise(u, v, 40, seed + 4) - 0.5f) * 0.12f;
                 float a = Mathf.SmoothStep(0.36f, 0.44f, wear) * Mathf.SmoothStep(0.02f, 0.08f, edge) * Mathf.SmoothStep(0f, 0.03f, Mathf.Min(v, 1f - v));
-                px[y * w + x] = new Color(1f, 1f, 1f, a);
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return new Color(1f, 1f, 1f, a);
+            });
 
         // ============================================================ street surface
 
@@ -503,15 +410,8 @@ namespace CivEditor
             Box("RoadSign", r, new Vector3(sx, sy, sz), new Vector3(3.8f, 1.5f, 0.06f), mRoadSign, signTilt, false);
             Box("RoadSignBorder", r, new Vector3(sx, sy, sz + 0.01f), new Vector3(3.92f, 1.62f, 0.05f), mSignWhite, signTilt, false);
             NoShadow(Box("SignStreak", r, new Vector3(sx + 0.6f, sy - 0.2f, sz - 0.035f), new Vector3(1.2f, 1.1f, 0.005f), mStreak, signTilt, false));
-            var txt = new GameObject("RoadSignText");
-            txt.transform.SetParent(r, false);
-            txt.transform.position = new Vector3(sx - 0.1f, sy + 0.05f, sz - 0.05f);
-            txt.transform.rotation = Quaternion.Euler(signTilt);
-            var wt = txt.AddComponent<WorldText>();
-            wt.text = "도  심\n← 강변로";
-            wt.characterSize = 0.05f;
-            wt.color = new Color(0.75f, 0.75f, 0.7f);
-            wt.material = mRoadSignText;
+            Lettering("RoadSignText", r, new Vector3(sx - 0.1f, sy + 0.05f, sz - 0.05f), Quaternion.Euler(signTilt), "도  심\n← 강변로", 0.05f,
+                new Color(0.75f, 0.75f, 0.7f), mRoadSignText);
 
             // a bent lamp post up on the deck
             foreach (var (lx, bend) in new[] { (-14f, 0f), (12f, 24f) })

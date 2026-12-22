@@ -32,17 +32,13 @@ namespace CivEditor
         /// both rims and running down the side seam. u goes round the can, v up it.</summary>
         static Texture2D CanTexture(int w, int h, int seed)
         {
-            var t = NewTex(w, h);
-            var px = new Color[w * h];
             var label = new Color(0.55f, 0.2f, 0.15f);
             var faded = new Color(0.7f, 0.58f, 0.48f);
             var cream = new Color(0.82f, 0.76f, 0.6f);
             var tin = new Color(0.5f, 0.46f, 0.4f);
             float aspect = (float)h / w * 3.14f;   // the can is about as tall as a third of its girth
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
+            return PaintTex(NewTex(w, h), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
                 float n = Fbm(u, v, 6, 4, seed);
                 Color c = Color.Lerp(label, faded, Mathf.Clamp01(Fbm(u, v, 3, 3, seed + 5) * 1.4f - 0.35f));
                 if (v > 0.7f && v < 0.8f) c = Color.Lerp(c, cream, 0.85f);                              // name band
@@ -70,14 +66,11 @@ namespace CivEditor
                 c = Color.Lerp(c, rc, rust);
                 c *= 0.88f + 0.12f * n;
                 c.a = 1f;
-                px[y * w + x] = c;
-            }
-            t.SetPixels(px);
-            t.Apply();
-            return t;
+                return c;
+            });
         }
 
-        static ItemShowcase BuildItemStage(GameObject systems, PlayerController player, HUD hud)
+        static void BuildItemStage(GameObject systems, PlayerController player, HUD hud)
         {
             bool prevStatic = makeStatic;
             makeStatic = false;
@@ -123,19 +116,8 @@ namespace CivEditor
             cam.fieldOfView = 26f;
             cam.cullingMask = 1 << ItemShowcase.Layer;
             cam.enabled = false;
-            void StageLight(string n, Vector3 pos, Color c, float intensity)
-            {
-                var go = new GameObject(n);
-                go.transform.SetParent(stage, false);
-                go.transform.localPosition = pos;
-                var l = go.AddComponent<Light>();
-                l.type = LightType.Point;
-                l.range = 6f;
-                l.color = c;
-                l.intensity = intensity;
-                l.shadows = LightShadows.None;
-                l.cullingMask = 1 << ItemShowcase.Layer;
-            }
+            void StageLight(string n, Vector3 pos, Color c, float intensity) =>
+                AddLight(n, stage, pos, LightType.Point, c, intensity, 6f).cullingMask = 1 << ItemShowcase.Layer;
             StageLight("Key", new Vector3(-1.1f, 1.2f, -1.3f), new Color(1f, 0.9f, 0.76f), 4f);
             StageLight("Fill", new Vector3(1.4f, 0.2f, -1.2f), new Color(0.62f, 0.72f, 0.9f), 1.6f);
             StageLight("Rim", new Vector3(0.6f, 0.9f, 1.4f), new Color(1f, 0.85f, 0.65f), 3.2f);
@@ -148,7 +130,6 @@ namespace CivEditor
             show.stageCam = cam;
             show.pivot = pivot;
             makeStatic = prevStatic;
-            return show;
         }
 
         static Transform StageItem(Transform pivot, string id, Vector3 euler)
@@ -181,7 +162,7 @@ namespace CivEditor
 
         /// <summary>Kitchen knife, real size: bolster at the origin, blade along +x (tip at 0.218, 0.038), edge down,
         /// handle along -x. Used on the item stage and in the world (the blister pack, the paper-cut close-up).</summary>
-        static Transform KnifeModel(Transform t)
+        static void KnifeModel(Transform t)
         {
             EnsureItemMaterials();
             // blade: an extruded side profile, edge along the bottom, belly curving up into the point
@@ -200,7 +181,6 @@ namespace CivEditor
             for (int i = 0; i < 3; i++)
                 foreach (float side in new[] { -1f, 1f })
                     Cyl("Rivet", t, new Vector3(-0.03f - i * 0.035f, 0.02f, side * 0.0102f), new Vector3(0.007f, 0.0008f, 0.007f), mBrass, new Vector3(90f, 0f, 0f), false);
-            return t;
         }
 
         static Transform StageSalt(Transform pivot)

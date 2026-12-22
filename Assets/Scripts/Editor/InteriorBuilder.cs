@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using Civ;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace CivEditor
 {
@@ -53,23 +52,18 @@ namespace CivEditor
         /// <summary>EP.0 only: shop / supermarket surfaces.</summary>
         static void CreateInteriorMaterials()
         {
-            var tileA = SaveTex(FloorTileTexture(512, 8, new Color(0.56f, 0.53f, 0.48f), new Color(0.44f, 0.42f, 0.4f), 201, out var tileH), "ShopTileAlbedo");
-            var tileN = SaveTex(NormalFromHeight(tileH, 512, 4f), "ShopTileNormal");
+            var (tileA, tileN) = SaveSurface("ShopTile", FloorTileTexture(512, 8, new Color(0.56f, 0.53f, 0.48f), new Color(0.44f, 0.42f, 0.4f), 201, out var tileH), tileH, 4f);
             mShopFloor = TexMat("ShopFloorT", tileA, tileN, Color.white, 2.4f, 0.22f);
-            var mtA = SaveTex(FloorTileTexture(512, 6, new Color(0.7f, 0.68f, 0.62f), new Color(0.62f, 0.6f, 0.56f), 202, out var mtH), "MartTileAlbedo");
-            var mtN = SaveTex(NormalFromHeight(mtH, 512, 4f), "MartTileNormal");
+            var (mtA, mtN) = SaveSurface("MartTile", FloorTileTexture(512, 6, new Color(0.7f, 0.68f, 0.62f), new Color(0.62f, 0.6f, 0.56f), 202, out var mtH), mtH, 4f);
             mMartFloorT = TexMat("MartFloorT", mtA, mtN, Color.white, 3.6f, 0.3f);
 
-            var wA = SaveTex(PeelWallTexture(512, new Color(0.62f, 0.66f, 0.6f), 203, out var wH), "ShopWallAlbedo");
-            var wN = SaveTex(NormalFromHeight(wH, 512, 3f), "ShopWallNormal");
+            var (wA, wN) = SaveSurface("ShopWall", PeelWallTexture(512, new Color(0.62f, 0.66f, 0.6f), 203, out var wH), wH, 3f);
             mShopWall = TexMat("ShopWallT", wA, wN, Color.white, 3f);
-            var mwA = SaveTex(PeelWallTexture(512, new Color(0.78f, 0.77f, 0.72f), 204, out var mwH), "MartWallAlbedo");
-            var mwN = SaveTex(NormalFromHeight(mwH, 512, 3f), "MartWallNormal");
+            var (mwA, mwN) = SaveSurface("MartWall", PeelWallTexture(512, new Color(0.78f, 0.77f, 0.72f), 204, out var mwH), mwH, 3f);
             mMartWallT = TexMat("MartWallT", mwA, mwN, Color.white, 3f);
             mWainscot = TexMat("Wainscot", wA, wN, new Color(0.48f, 0.62f, 0.6f), 3f, 0.2f);
 
-            var ceA = SaveTex(CeilingTileTexture(512, 205, out var ceH), "CeilingTileAlbedo");
-            var ceN = SaveTex(NormalFromHeight(ceH, 512, 3f), "CeilingTileNormal");
+            var (ceA, ceN) = SaveSurface("CeilingTile", CeilingTileTexture(512, 205, out var ceH), ceH, 3f);
             mCeilingTileT = TexMat("CeilingTileT", ceA, ceN, Color.white, 2.4f);
 
             mCardboard = MeshTexMat("CardboardT", SaveTex(CardboardTexture(256, 206), "Cardboard"), null, Color.white, 0.04f);
@@ -82,35 +76,14 @@ namespace CivEditor
             AssetDatabase.CreateAsset(mSignText, $"{Gen}/Materials/SignText.mat");
         }
 
-        static Material MeshTexMat(string name, Texture2D albedo, Texture2D normal, Color tint, float smooth = 0.05f)
-        {
-            var m = Mat(name, tint, smooth);
-            m.SetTexture("_BaseMap", albedo);
-            if (normal)
-            {
-                m.SetTexture("_BumpMap", normal);
-                m.EnableKeyword("_NORMALMAP");
-            }
-            EditorUtility.SetDirty(m);
-            return m;
-        }
-
         // ============================================================ textures
-
-        static Texture2D NewTex(int w, int h, bool mips = true) =>
-            new Texture2D(w, h, TextureFormat.RGBA32, mips) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
 
         /// <summary>Square floor tiles with dark grout, per-tile tone, cracks, a few missing tiles and drifted dirt.</summary>
         static Texture2D FloorTileTexture(int n, int tiles, Color a, Color b, int seed, out float[] height)
         {
-            var t = NewTex(n, n);
-            var px = new Color[n * n];
-            height = new float[n * n];
             float cell = n / (float)tiles;
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+            return PaintTex(NewTex(n, n), out height, (int x, int y, float u, float v, out float h) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float tx = u * tiles, ty = v * tiles;
                 int ix = Mathf.FloorToInt(tx), iy = Mathf.FloorToInt(ty);
                 float fx = tx - ix, fy = ty - iy;
@@ -118,7 +91,7 @@ namespace CivEditor
                 float th = Hash(ix % tiles, iy % tiles, seed);
                 float fine = Fbm(u, v, 32, 3, seed + 1);
                 Color c = Color.Lerp(a, b, th) * (0.9f + 0.16f * fine);
-                float h = 0.8f + (fine - 0.5f) * 0.1f;
+                h = 0.8f + (fine - 0.5f) * 0.1f;
                 if (VNoise(u, v, 160, seed + 2) > 0.78f) c *= 0.82f;                       // terrazzo grit
                 bool missing = Hash(ix % tiles, iy % tiles, seed + 3) < 0.05f;
                 if (missing)
@@ -134,29 +107,18 @@ namespace CivEditor
                 float dirt = Fbm(u, v, 3, 4, seed + 7);
                 c *= Mathf.Lerp(0.55f, 1.05f, Mathf.SmoothStep(0.25f, 0.7f, dirt));
                 c.a = 1f;
-                px[y * n + x] = c;
-                height[y * n + x] = h;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
+                return c;
+            });
         }
 
         /// <summary>Old painted plaster: the paint has flaked off in patches, rain has run down it, mildew in places.</summary>
-        static Texture2D PeelWallTexture(int n, Color paint, int seed, out float[] height)
-        {
-            var t = NewTex(n, n);
-            var px = new Color[n * n];
-            height = new float[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D PeelWallTexture(int n, Color paint, int seed, out float[] height) =>
+            PaintTex(NewTex(n, n), out height, (int x, int y, float u, float v, out float h) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float pl = Fbm(u, v, 16, 4, seed);
                 Color plaster = Color.Lerp(paint, new Color(0.6f, 0.58f, 0.53f), 0.6f) * (0.9f + 0.15f * pl);
                 float cover = Fbm(u, v, 12, 4, seed + 1);
                 Color c;
-                float h;
                 if (cover < 0.3f) { c = plaster; h = 0.55f + pl * 0.1f; }
                 else
                 {
@@ -172,33 +134,23 @@ namespace CivEditor
                 if (cr < 0.01f) { c *= 0.55f; h -= 0.25f; }
                 c *= Mathf.Lerp(0.78f, 1.04f, Fbm(u, v, 2, 3, seed + 8));
                 c.a = 1f;
-                px[y * n + x] = c;
-                height[y * n + x] = h;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return c;
+            });
 
         /// <summary>Suspended ceiling: 60 cm fibre tiles on a metal T-grid, brown water rings, a few tiles gone.</summary>
         static Texture2D CeilingTileTexture(int n, int seed, out float[] height)
         {
-            var t = NewTex(n, n);
-            var px = new Color[n * n];
-            height = new float[n * n];
             const int tiles = 4;
             float cell = n / (float)tiles;
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+            return PaintTex(NewTex(n, n), out height, (int x, int y, float u, float v, out float h) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float tx = u * tiles, ty = v * tiles;
                 int ix = Mathf.FloorToInt(tx), iy = Mathf.FloorToInt(ty);
                 float fx = tx - ix, fy = ty - iy;
                 float edgePx = Mathf.Min(Mathf.Min(fx, 1f - fx), Mathf.Min(fy, 1f - fy)) * cell;
                 float fib = VNoise(u, v, 128, seed);
                 Color c = new Color(0.72f, 0.7f, 0.64f) * (0.9f + 0.12f * fib);
-                float h = 0.7f + fib * 0.1f;
+                h = 0.7f + fib * 0.1f;
                 if (VNoise(u, v, 96, seed + 1) > 0.75f) c *= 0.85f;                          // fissures
                 float ring = Fbm(u, v, 4, 4, seed + 2);
                 if (ring > 0.64f)
@@ -211,24 +163,14 @@ namespace CivEditor
                 if (edgePx < 3f) { c = new Color(0.6f, 0.59f, 0.56f) * (0.8f + 0.2f * Fbm(u, v, 8, 2, seed + 4)); h = 0.95f; }
                 c *= Mathf.Lerp(0.7f, 1.02f, Fbm(u, v, 2, 3, seed + 5));
                 c.a = 1f;
-                px[y * n + x] = c;
-                height[y * n + x] = h;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
+                return c;
+            });
         }
 
         /// <summary>One face of a carton (Unity cubes repeat it on all six): kraft board, a tape strip, faded print, dirty edges.</summary>
-        static Texture2D CardboardTexture(int n, int seed)
-        {
-            var t = NewTex(n, n);
-            t.wrapMode = TextureWrapMode.Clamp;
-            var px = new Color[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D CardboardTexture(int n, int seed) =>
+            PaintTex(NewDecal(n, n), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float fiber = VNoise(u * 0.25f, v, 160, seed) * 0.5f + Fbm(u, v, 16, 3, seed + 1) * 0.5f;
                 Color c = new Color(0.56f, 0.42f, 0.27f) * (0.88f + 0.2f * fiber);
                 // flute ridges showing through
@@ -262,22 +204,13 @@ namespace CivEditor
                 float e = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
                 c *= Mathf.Lerp(0.62f, 1f, Mathf.SmoothStep(0f, 0.07f, e));
                 c.a = 1f;
-                px[y * n + x] = c;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return c;
+            });
 
         /// <summary>Wraps around a can (u = around, v = along): metal rims, a faded coloured label, rust spots.</summary>
-        static Texture2D LabelTexture(int n, Color band, int seed)
-        {
-            var t = NewTex(n, n);
-            var px = new Color[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D LabelTexture(int n, Color band, int seed) =>
+            PaintTex(NewTex(n, n), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 Color c;
                 if (v < 0.1f || v > 0.9f) c = new Color(0.55f, 0.55f, 0.53f) * (0.85f + 0.2f * Mathf.Sin(v * 120f));
                 else
@@ -290,22 +223,12 @@ namespace CivEditor
                 float rust = Fbm(u, v, 6, 4, seed + 1);
                 if (rust > 0.66f) c = Color.Lerp(c, new Color(0.35f, 0.18f, 0.08f), Mathf.SmoothStep(0.66f, 0.76f, rust));
                 c.a = 1f;
-                px[y * n + x] = c;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return c;
+            });
 
-        static Texture2D PaperTexture(int n, int seed)
-        {
-            var t = NewTex(n, n);
-            t.wrapMode = TextureWrapMode.Clamp;
-            var px = new Color[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D PaperTexture(int n, int seed) =>
+            PaintTex(NewDecal(n, n), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 Color c = new Color(0.78f, 0.75f, 0.66f) * (0.88f + 0.14f * Fbm(u, v, 8, 3, seed));
                 float line = v * 18f;
                 if (u > 0.12f && u < 0.88f && v < 0.85f && line - Mathf.Floor(line) < 0.28f && Hash(Mathf.FloorToInt(u * 14f), Mathf.FloorToInt(line), seed) > 0.25f)
@@ -315,23 +238,13 @@ namespace CivEditor
                 float st = Fbm(u, v, 3, 3, seed + 1);
                 if (st > 0.6f) c = Color.Lerp(c, new Color(0.45f, 0.38f, 0.26f), Mathf.SmoothStep(0.6f, 0.75f, st) * 0.7f);
                 c.a = 1f;
-                px[y * n + x] = c;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return c;
+            });
 
         /// <summary>Sun-bleached shop poster: a round motif, headline bars, small print, a torn corner (alpha cut).</summary>
-        static Texture2D PosterTexture(int w, int h, int seed, Color bg, Color accent)
-        {
-            var t = NewTex(w, h);
-            t.wrapMode = TextureWrapMode.Clamp;
-            var px = new Color[w * h];
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
+        static Texture2D PosterTexture(int w, int h, int seed, Color bg, Color accent) =>
+            PaintTex(NewDecal(w, h), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
                 Color c = bg * (0.9f + 0.12f * Fbm(u, v, 6, 3, seed));
                 float dx = u - 0.5f, dy = (v - 0.58f) * h / w;
                 if (dx * dx + dy * dy < 0.07f) c = Color.Lerp(c, accent, 0.75f);
@@ -349,12 +262,8 @@ namespace CivEditor
                 float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
                 if (edge < 0.02f + VNoise(u, v, 40, seed + 3) * 0.02f) a = 0f;
                 c.a = a;
-                px[y * w + x] = c;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return c;
+            });
 
         // ============================================================ debris
 
@@ -570,7 +479,7 @@ namespace CivEditor
             float Out(float d) => side * (face - d);
             float In(float d) => side * (face + d);
             var front = Group("Storefront", g);
-            var rot = new Vector3(0f, side > 0f ? -90f : 90f, 0f);
+            var rot = FacingStreet(side);
             var trim = mStoneT;
             var frame = mFrameT;
 
@@ -664,15 +573,8 @@ namespace CivEditor
                 Box("SignRimT", front, new Vector3(Out(0.15f), signY + signH * 0.5f, sz), new Vector3(0.06f, 0.06f, sl + 0.06f), mMetalDark, new Vector3(tilt, 0f, 0f), false);
                 Box("SignRimB", front, new Vector3(Out(0.15f), signY - signH * 0.5f, sz), new Vector3(0.06f, 0.06f, sl + 0.06f), mMetalDark, new Vector3(tilt, 0f, 0f), false);
                 NoShadow(Box("SignStreak", front, new Vector3(Out(0.145f), signY - signH * 0.1f, sz + sl * 0.2f), new Vector3(0.005f, signH * 0.8f, sl * 0.3f), mStreak, null, false));
-                var txt = new GameObject("SignText");
-                txt.transform.SetParent(g, false);
-                txt.transform.position = new Vector3(Out(0.15f), signY, sz);
-                txt.transform.rotation = Quaternion.Euler(0f, side > 0f ? 90f : -90f, side * tilt);
-                var wt = txt.AddComponent<WorldText>();
-                wt.text = sign;
-                wt.characterSize = signChar;
-                wt.color = new Color(0.78f, 0.72f, 0.6f);
-                wt.material = mSignText;
+                Lettering("SignText", g, new Vector3(Out(0.15f), signY, sz), Quaternion.Euler(0f, side > 0f ? 90f : -90f, side * tilt), sign, signChar,
+                    new Color(0.78f, 0.72f, 0.6f), mSignText);
             }
 
             // ---- torn awning over the first window
@@ -728,16 +630,7 @@ namespace CivEditor
                 if (s.y - s.x < 0.8f || climbs >= 3 || Chance(0.35f)) continue;
                 climbs++;
                 float iz = (s.x + s.y) * 0.5f, ih = R(3f, topH * 0.8f), iw = Mathf.Min(R(1.6f, 3f), s.y - s.x + 1.2f);
-                float y = 0f;
-                int k = 0;
-                while (y < ih)
-                {
-                    float sq = iw * Mathf.Lerp(1.1f, 0.55f, y / ih) * R(0.85f, 1.1f);
-                    Prim(PrimitiveType.Quad, "IvyClimb", front, new Vector3(Out(0.3f + (climbs * 6 + k % 6) * 0.012f), y + sq * 0.5f, iz + R(-0.25f, 0.25f) * sq),
-                        new Vector3(sq, sq, 1f), mIvy, rot + new Vector3(0f, 0f, R(-12f, 12f)), false);
-                    y += sq * 0.62f;
-                    k++;
-                }
+                IvyColumn(front, side, 0f, ih, iz, iw, climbs, 1.1f, 0.55f, 0.25f);
             }
             int hangs = rng.Next(3, 6);
             for (int i = 0; i < hangs; i++)
@@ -755,8 +648,7 @@ namespace CivEditor
                 foreach (var o in ops) if (o.door && iz > o.z0 - 0.6f && iz < o.z1 + 0.6f) atDoor = true;
                 if (atDoor) continue;
                 var p = new Vector3(Out(R(0.3f, 0.7f)), s * 0.42f, iz);
-                Prim(PrimitiveType.Quad, "Shrub", front, p, new Vector3(s * 1.4f, s, 1f), mIvy, rot + new Vector3(0f, R(-30f, 30f), 0f), false);
-                Prim(PrimitiveType.Quad, "Shrub", front, p, new Vector3(s * 1.2f, s, 1f), mIvy, new Vector3(0f, R(-30f, 30f), 0f), false);
+                Shrub(front, side, p, s);
             }
             MergeGroup(front, "Storefront");
         }
@@ -934,39 +826,35 @@ namespace CivEditor
 
             // ---- light: sun through the hole + a dim cold fill from the door
             makeStatic = false;
-            var shaftGo = new GameObject("HoleLight");
-            shaftGo.transform.SetParent(g, false);
-            shaftGo.transform.position = new Vector3(HoleC.x + 0.4f, ShopH + 3.5f, HoleC.y - 0.3f);
-            shaftGo.transform.rotation = Quaternion.Euler(84f, 0f, 0f);
-            var spot = shaftGo.AddComponent<Light>();
-            spot.type = LightType.Spot;
-            spot.range = 12f;
-            spot.spotAngle = 48f;
-            spot.innerSpotAngle = 20f;
-            spot.intensity = 9f;
-            spot.color = new Color(1f, 0.9f, 0.74f);
-            spot.shadows = LightShadows.Soft;
-
-            var fillGo = new GameObject("DoorFill");
-            fillGo.transform.SetParent(g, false);
-            fillGo.transform.position = new Vector3(-13f, 2.4f, 69.6f);
-            var fill = fillGo.AddComponent<Light>();
-            fill.type = LightType.Point;
-            fill.range = 9f;
-            fill.intensity = 1.2f;
-            fill.color = new Color(0.7f, 0.78f, 0.9f);
-            fill.shadows = LightShadows.None;
+            HoleLight(g, new Vector3(HoleC.x + 0.4f, ShopH + 3.5f, HoleC.y - 0.3f), new Vector3(84f, 0f, 0f), new Color(1f, 0.9f, 0.74f), 12f, 48f, 20f);
+            AddLight("DoorFill", g, new Vector3(-13f, 2.4f, 69.6f), LightType.Point, new Color(0.7f, 0.78f, 0.9f), 1.2f, 9f);
 
             var beam = Cyl("LightBeam", g, new Vector3(HoleC.x + 0.15f, ShopH * 0.5f + 0.4f, HoleC.y - 0.1f), new Vector3(2.4f, ShopH * 0.5f + 0.4f, 2.4f), mShaft,
                 new Vector3(4f, 0f, 0f), false);
             NoShadow(beam).GetComponent<Renderer>().receiveShadows = false;
-            var dust = Particles("Dust", g, new Vector3(HoleC.x, 0.3f, HoleC.y), pDust, new Vector2(7f, 11f), new Vector2(0.05f, 0.18f),
-                new Vector2(0.015f, 0.04f), 4f, 1.1f, 80, -0.002f, Grad(Color.white, 0f, 0.8f, 0f), 1f);
-            var em = dust.emission;
-            em.rateOverTime = 8f;
+            HoleDust(g, new Vector3(HoleC.x, 0.3f, HoleC.y), 80, 8f);
             makeStatic = true;
 
             MergeGroup(shell, "ShopShell");
+        }
+
+        /// <summary>Sun through a hole in the ceiling (shop and mart): a soft-shadowed spot.</summary>
+        static Light HoleLight(Transform g, Vector3 pos, Vector3 euler, Color c, float range, float angle, float innerAngle)
+        {
+            var l = AddLight("HoleLight", g, pos, LightType.Spot, c, 9f, range);
+            l.transform.localRotation = Quaternion.Euler(euler);
+            l.spotAngle = angle;
+            l.innerSpotAngle = innerAngle;
+            l.shadows = LightShadows.Soft;
+            return l;
+        }
+
+        /// <summary>Dust hanging in that light.</summary>
+        static void HoleDust(Transform g, Vector3 pos, int max, float rate)
+        {
+            var em = Particles("Dust", g, pos, pDust, new Vector2(7f, 11f), new Vector2(0.05f, 0.18f),
+                new Vector2(0.015f, 0.04f), 4f, 1.1f, max, -0.002f, Grad(Color.white, 0f, 0.8f, 0f), 1f).emission;
+            em.rateOverTime = rate;
         }
 
         /// <summary>Wooden shop counter: panelled front toward the door, laminate top (its surface stays at y 1.05, the

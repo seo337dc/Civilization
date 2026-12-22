@@ -26,7 +26,6 @@ namespace Civ
 
         const float SnagAt = 0.016f;
         public float rollDeg = 35f;
-        const string Gold = "#e8c98a";
 
         void Start()
         {
@@ -83,8 +82,8 @@ namespace Civ
                 if (state == shown || !hud) return;
                 shown = state;
                 hud.ShowHint(state == 0
-                    ? $"<color={Gold}>마우스 왼쪽</color> 누른 채 아래로 끌어 자르기        <color={Gold}>마우스 좌우</color> 칼끝을 선에 맞추기"
-                    : $"<color=#ff9a7a>칼끝이 선을 벗어났다</color>        <color={Gold}>마우스 좌우</color>로 다시 선에 맞추자", 120f);
+                    ? $"<color={Rich.Gold}>마우스 왼쪽</color> 누른 채 아래로 끌어 자르기        <color={Rich.Gold}>마우스 좌우</color> 칼끝을 선에 맞추기"
+                    : $"<color=#ff9a7a>칼끝이 선을 벗어났다</color>        <color={Rich.Gold}>마우스 좌우</color>로 다시 선에 맞추자", 120f);
             }
             Hint(0);
 
@@ -93,10 +92,8 @@ namespace Civ
             {
                 float dt = Time.deltaTime;
                 var mouse = Mouse.current;
-                var kb = Keyboard.current;
                 Vector2 d = mouse != null ? mouse.delta.ReadValue() : Vector2.zero;
-                bool held = Auto || (mouse != null && mouse.leftButton.isPressed) ||
-                            (kb != null && (kb.sKey.isPressed || kb.downArrowKey.isPressed));
+                bool held = Auto || (mouse != null && mouse.leftButton.isPressed) || Arrows.Down;
                 float adv = 0f;
                 if (Auto) { off = 0f; adv = dt * 0.45f; }
                 else if (held)
@@ -104,14 +101,14 @@ namespace Civ
                     // the hand wanders a little while it pulls; the player steers it back
                     drift = (Mathf.PerlinNoise(seed, Time.time * 0.7f) - 0.5f) * 0.028f;
                     off += d.x * 0.00009f + drift * dt;
-                    if (kb != null && (kb.aKey.isPressed || kb.leftArrowKey.isPressed)) off -= dt * 0.03f;
-                    if (kb != null && (kb.dKey.isPressed || kb.rightArrowKey.isPressed)) off += dt * 0.03f;
+                    if (Arrows.Left) off -= dt * 0.03f;
+                    if (Arrows.Right) off += dt * 0.03f;
                     off = Mathf.Clamp(off, -0.03f, 0.03f);
                     Snagged = Mathf.Abs(off) > SnagAt;
                     if (!Snagged)
                     {
                         adv = Mathf.Max(0f, -d.y) * 0.0024f;
-                        if (kb != null && (kb.sKey.isPressed || kb.downArrowKey.isPressed)) adv += dt * 0.28f;
+                        if (Arrows.Down) adv += dt * 0.28f;
                         adv = Mathf.Min(adv, dt * 0.9f);   // too fast and it would tear: cap the speed
                     }
                 }

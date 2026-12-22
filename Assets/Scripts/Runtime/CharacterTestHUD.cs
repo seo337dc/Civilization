@@ -33,10 +33,7 @@ namespace Civ
                 if (kb.qKey.wasPressedThisFrame) player.Sitting = !player.Sitting;
                 if (kb.rKey.wasPressedThisFrame)
                 {
-                    var cc = player.GetComponent<CharacterController>();
-                    cc.enabled = false;
-                    player.transform.SetPositionAndRotation(startPos, startRot);
-                    cc.enabled = true;
+                    player.Teleport(startPos, startRot);
                     player.Sitting = false;
                 }
             }

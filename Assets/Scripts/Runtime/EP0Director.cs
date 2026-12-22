@@ -10,15 +10,10 @@ namespace Civ
     /// searches a ruined supermarket for food (finds only salt and a knife), loses track of time
     /// and has to run out as the sun goes down. Leads into EP.1 "첫 번째 불".
     /// </summary>
-    public class EP0Director : MonoBehaviour
+    public class EP0Director : EpisodeDirector
     {
         public enum Stage { Intro, Explore, GoInside, Search, GoMart, Mart, Drawer, Storage, Escape, Done }
 
-        public PlayerController player;
-        public Interactor interactor;
-        public ThirdPersonCamera cam;
-        public HUD hud;
-        public Light sun;
         public GameObject doorGlint;
         public GameObject martGlint;
 
@@ -52,10 +47,8 @@ namespace Civ
         bool sunsetRunning;
         Color[] lightColor0;
         float[] lightIntensity0;
-        Material sky;
 
-        const string Gold = "#e8c98a";
-        static string N(string s) => $"<color={Gold}><i>{s}</i></color>";   // narrator
+        static string N(string s) => Rich.Narrate(s);
 
         void OnEnable()
         {
@@ -96,19 +89,8 @@ namespace Civ
                     lightIntensity0[i] = martLights[i].intensity;
                 }
             }
-            if (RenderSettings.skybox)
-            {
-                sky = new Material(RenderSettings.skybox);
-                RenderSettings.skybox = sky;
-            }
+            CopySky();
             StartCoroutine(Intro());
-        }
-
-        void SetInputs(bool on)
-        {
-            player.InputEnabled = on;
-            interactor.InputEnabled = on;
-            cam.InputEnabled = on;
         }
 
         IEnumerator Line(string s, float d = 3.2f) => hud.SayAndWait(s, d);
@@ -226,13 +208,13 @@ namespace Civ
             switch (CurrentStage)
             {
                 case Stage.Explore:
-                    hud.SetObjective("주변을 둘러보자", $"이상한 것들을 살펴보기  <color={Gold}>{Mathf.Min(ExaminedCount, examineGoal)} / {examineGoal}</color>");
+                    hud.SetObjective("주변을 둘러보자", $"이상한 것들을 살펴보기  <color={Rich.Gold}>{Mathf.Min(ExaminedCount, examineGoal)} / {examineGoal}</color>");
                     break;
                 case Stage.Mart when paperPending:
                     hud.SetObjective("칼이 잘 드는지 시험해 보자", "주방칼 옆 상자 위, 빛바랜 전단지 자르기");
                     break;
                 case Stage.Mart:
-                    hud.SetObjective("먹을 것을 찾아보자", $"매장 안을 샅샅이 뒤지기  <color={Gold}>{KeyFinds} / 3</color>");
+                    hud.SetObjective("먹을 것을 찾아보자", $"매장 안을 샅샅이 뒤지기  <color={Rich.Gold}>{KeyFinds} / 3</color>");
                     break;
             }
         }
@@ -278,8 +260,7 @@ namespace Civ
                     int next = SceneManager.GetActiveScene().buildIndex + 1;
                     if (next < SceneManager.sceneCountInBuildSettings) SceneManager.LoadScene(next);
                 }
-                else if (kb.rKey.wasPressedThisFrame) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-                else if (kb.escapeKey.wasPressedThisFrame) Quit();
+                else RestartOrQuit(kb);
             }
         }
 
@@ -303,20 +284,17 @@ namespace Civ
             Busy = true;
             CurrentStage = Stage.GoMart;
             hud.BeginTranscript();
-            ItemShowcase.DeferRecord(ItemIds.Backpack);
-            SetInputs(false);
             hud.ClearQueue();
             hud.SetObjective(null, null);
             player.SetBackpack(true);
             interactor.Inventory.HasBag = true;
-            yield return ItemShowcase.OpenHeld(ItemIds.Backpack);
+            yield return OpenItem(ItemIds.Backpack);
             yield return CardLine("가방이다.", 2.4f);
             yield return CardLine("낡았어도 아직 쓸 만해.", 3f);
             yield return CardLine("……배고프다.", 2.6f);
             yield return CardLine(N("마지막으로 무얼 먹었는지조차 기억나지 않는다."), 3.4f);
             yield return CardLine(N("뱃가죽이 등에 들러붙는다."), 3.6f);
-            yield return ItemShowcase.Release();
-            ItemShowcase.RecordNow(ItemIds.Backpack);
+            yield return CloseItem(ItemIds.Backpack);
             SetInputs(true);
             hud.SetObjective("밖으로 나가 보자", "먹을 것을 찾아야 한다\n<size=22><color=#c9c9c9>I 키를 누르면 가방이 열린다</color></size>");
             Busy = false;
@@ -428,11 +406,7 @@ namespace Civ
         IEnumerator BeginCloseUp(Transform anchor, string place)
         {
             yield return hud.FadeTo(1f, 0.35f);
-            cam.cinematic = true;
-            cam.cineLerp = 6f;
-            cam.cinePos = anchor.position;
-            cam.cineRot = anchor.rotation;
-            cam.transform.SetPositionAndRotation(cam.cinePos, cam.cineRot);
+            CutTo(anchor);
             hud.BeginScene(place);
             yield return hud.FadeTo(0f, 0.4f);
         }
@@ -443,10 +417,7 @@ namespace Civ
             yield return hud.FadeTo(1f, 0.35f);
             hud.EndScene();
             atBlack?.Invoke();
-            cam.cinematic = false;
-            cam.cineLerp = 0.9f;
-            cam.yaw = player.transform.eulerAngles.y;
-            cam.pitch = 12f;
+            EndShot();
             yield return hud.FadeTo(0f, 0.35f);
         }
 
@@ -466,32 +437,42 @@ namespace Civ
         /// <summary>A line inside the held item card, or an ordinary subtitle if no card is up.</summary>
         IEnumerator CardLine(string s, float d = 3.2f) => hud.CardShowing ? hud.CardSay(s, d) : Line(s, d);
 
+        /// <summary>Starts an item scene: its card comes up first and stays, and the scene's lines play inside it.</summary>
+        IEnumerator OpenItem(string id)
+        {
+            SetInputs(false);
+            ItemShowcase.DeferRecord(id);
+            yield return ItemShowcase.OpenHeld(id);
+        }
+
+        /// <summary>Lets the player close the card, then puts the scene into the record.</summary>
+        IEnumerator CloseItem(string id)
+        {
+            yield return ItemShowcase.Release();
+            ItemShowcase.RecordNow(id);
+        }
+
         // The two things he only looks at (the chip bag, the can) open their item card straight away and the scene's
         // lines play inside it; the card's description and its page in the record come once the lines are done.
 
         IEnumerator SnackSequence(Examine e)
         {
-            SetInputs(false);
             Face(e.transform.position);
             var s = snackScene;
-            ItemShowcase.DeferRecord(ItemIds.Snack);
-            yield return ItemShowcase.OpenHeld(ItemIds.Snack);
+            yield return OpenItem(ItemIds.Snack);
             // behind the card he has lifted it: the crumbs spill and the empty bag ends up on the floor
             if (s) { StartCoroutine(s.Spill()); s.Drop(); }
             yield return CardLine("선반 끝에 걸린 알루미늄 포장. 바삭한 감자 그림…", 3f);
             yield return CardLine("들어 올리니까 삭은 바닥이 그냥 허물어져.", 3f);
             yield return CardLine("텅 비었다. 쥐들이 다 갉아먹었어.", 2.8f);
-            yield return ItemShowcase.Release();
-            ItemShowcase.RecordNow(ItemIds.Snack);
+            yield return CloseItem(ItemIds.Snack);
             SetInputs(true);
         }
 
         IEnumerator CansSequence(Examine e)
         {
-            SetInputs(false);
             Face(e.transform.position);
-            ItemShowcase.DeferRecord(ItemIds.Can);
-            yield return ItemShowcase.OpenHeld(ItemIds.Can);
+            yield return OpenItem(ItemIds.Can);
             yield return CardLine(N("숨을 죽이고 먼지 더미 속으로 팔을 깊숙이 뻗는다."), 3.4f);
             yield return CardLine("손끝에… 차갑고 단단한 게 걸린다.", 3f);
             yield return CardLine("통조림이다. 흐릿한 햄 그림. 묵직해. 안 비었어.", 3.6f);
@@ -503,7 +484,7 @@ namespace Civ
 
             AwaitingChoice = true;
             choiceMade = false;
-            const string choice = "<color=#e8c98a>E</color>  내려놓는다            <color=#e8c98a>F</color>  열어 본다";
+            const string choice = "<color=" + Rich.Gold + ">E</color>  내려놓는다            <color=" + Rich.Gold + ">F</color>  열어 본다";
             if (hud.CardShowing) hud.CardPrompt(choice);
             else hud.ShowHint(choice, 60f);
             while (!choiceMade) yield return null;
@@ -519,18 +500,15 @@ namespace Civ
             yield return CardLine(N("냄새도 맛도 없다. 한 입이면 신경이 마비된다."), 3.8f);
             yield return CardLine(N("부풀지만 않았을 뿐, 손에 든 캔도 마찬가지다."), 3.8f);
             yield return CardLine("아깝다. 그래도… 내려놓자.", 3f);
-            yield return ItemShowcase.Release();
-            ItemShowcase.RecordNow(ItemIds.Can);
+            yield return CloseItem(ItemIds.Can);
             SetInputs(true);
             KeyFound();
         }
 
         IEnumerator SaltSequence(Examine e)
         {
-            SetInputs(false);
             Face(e.transform.position);
-            ItemShowcase.DeferRecord(ItemIds.Salt);
-            yield return ItemShowcase.OpenHeld(ItemIds.Salt);
+            yield return OpenItem(ItemIds.Salt);
             yield return CardLine("틀어진 합판 문 안쪽에… 두꺼운 유리병 하나.", 3.2f);
             yield return CardLine("먼지를 닦으니 하얀 알갱이가 보여.", 3.2f);
             yield return CardLine("'식용 정제염'. 금도 안 갔고, 뚜껑도 단단히 닫혀 있어.", 3.8f);
@@ -540,19 +518,16 @@ namespace Civ
             yield return CardLine("그래도 두고 갈 순 없지.", 2.4f);
             yield return CardLine(N("배낭을 벗고, 낡은 천에 싸서 맨 아래 깊숙이 넣는다."), 3.4f);
             interactor.Inventory.Add(ItemIds.Salt, 1);   // already seen by the card, so no second one
-            yield return ItemShowcase.Release();
-            ItemShowcase.RecordNow(ItemIds.Salt);
+            yield return CloseItem(ItemIds.Salt);
             SetInputs(true);
             KeyFound();
         }
 
         IEnumerator KnifeSequence(Examine e)
         {
-            SetInputs(false);
             Face(e.transform.position);
             bool trial = paper && paperCut;
-            ItemShowcase.DeferRecord(ItemIds.Knife);
-            yield return ItemShowcase.OpenHeld(ItemIds.Knife);
+            yield return OpenItem(ItemIds.Knife);
             yield return CardLine("무너진 철제 선반 밑에… 포장도 안 뜯은 주방칼.", 3.2f);
             yield return CardLine(N("포장을 뜯고 날을 천천히 뽑아낸다."), 3.6f);
             yield return CardLine("얼룩은 좀 있어도 이 빠진 데 없고, 손잡이도 멀쩡해.", 3.8f);
@@ -563,8 +538,7 @@ namespace Civ
                 yield return CardLine("근데 이렇게 묵은 날이 정말 들까?", 3.2f);
                 yield return CardLine("저 상자 위에 전단지가 있네. 한번 그어 보자.", 3.2f);
             }
-            yield return ItemShowcase.Release();
-            ItemShowcase.RecordNow(ItemIds.Knife);
+            yield return CloseItem(ItemIds.Knife);
             if (!trial)
             {
                 SetInputs(true);
@@ -583,16 +557,9 @@ namespace Civ
             Face(e.transform.position);
             yield return hud.FadeTo(1f, 0.35f);
             // stand in front of the box and look down at the flyer
-            var cc = player.GetComponent<CharacterController>();
-            if (cc) cc.enabled = false;
-            player.transform.SetPositionAndRotation(paperCut.stand.position, paperCut.stand.rotation);
-            if (cc) cc.enabled = true;
-            cam.cinematic = true;
+            player.Teleport(paperCut.stand.position, paperCut.stand.rotation);
+            CutTo(paperCut.camAnchor);
             cam.cineLockCursor = true;
-            cam.cineLerp = 6f;
-            cam.cinePos = paperCut.camAnchor.position;
-            cam.cineRot = paperCut.camAnchor.rotation;
-            cam.transform.SetPositionAndRotation(cam.cinePos, cam.cineRot);
             yield return hud.FadeTo(0f, 0.35f);
             yield return Line(N("'알뜰 특가'. 글씨도 그림도 다 바랬다."), 2.8f);
 
@@ -604,11 +571,7 @@ namespace Civ
             yield return Line("배는 못 채워도, 이거면 며칠은 버티겠다.", 3.2f);
 
             yield return hud.FadeTo(1f, 0.35f);
-            cam.cinematic = false;
-            cam.cineLockCursor = false;
-            cam.cineLerp = 0.9f;
-            cam.yaw = player.transform.eulerAngles.y;
-            cam.pitch = 12f;
+            EndShot();
             yield return hud.FadeTo(0f, 0.35f);
             paperPending = false;
             SetInputs(true);
@@ -717,15 +680,6 @@ namespace Civ
                 cam.cineRot = Quaternion.LookRotation(lookAt - cam.cinePos);
                 yield return null;
             }
-        }
-
-        static void Quit()
-        {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
         }
     }
 }

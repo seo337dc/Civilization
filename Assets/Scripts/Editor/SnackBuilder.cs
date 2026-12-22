@@ -31,17 +31,7 @@ namespace CivEditor
             Box("HangTab", bag, new Vector3(0f, 0.175f, 0f), new Vector3(0.006f, 0.025f, 0.05f), mFoilDark, null, false);
             Prim(PrimitiveType.Quad, "Print", bag, new Vector3(-0.0262f, -0.01f, 0f), new Vector3(0.2f, 0.25f, 1f), mSnackPrint, new Vector3(0f, 90f, 0f), false);
             if (mSignText)
-            {
-                var tg = new GameObject("Name");
-                tg.transform.SetParent(bag, false);
-                tg.transform.localPosition = new Vector3(-0.0268f, 0.075f, 0f);
-                tg.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-                var wt = tg.AddComponent<WorldText>();
-                wt.text = "감자칩";
-                wt.characterSize = 0.0042f;
-                wt.color = new Color(0.98f, 0.9f, 0.62f);
-                wt.material = mSignText;
-            }
+                Lettering("Name", bag, new Vector3(-0.0268f, 0.075f, 0f), Quaternion.Euler(0f, 90f, 0f), "감자칩", 0.0042f, new Color(0.98f, 0.9f, 0.62f), mSignText);
             Prim(PrimitiveType.Quad, "Bite", bag, new Vector3(0.0263f, -0.07f, 0.03f), new Vector3(0.13f, 0.1f, 1f), mBiteHole, new Vector3(0f, -90f, 8f), false);
         }
 
@@ -49,9 +39,7 @@ namespace CivEditor
         {
             bool prev = makeStatic;
             makeStatic = false;
-            var root = new GameObject("ChipBag_POI");
-            root.transform.SetParent(g, false);
-            root.transform.position = new Vector3(18.7f, 0f, 113.9f);
+            var root = Node("ChipBag_POI", g, new Vector3(18.7f, 0f, 113.9f)).gameObject;
             var t = root.transform;
 
             // peg hook sticking out of the gondola end
@@ -88,15 +76,9 @@ namespace CivEditor
         }
 
         /// <summary>Front of the chip bag: red foil with a vertical sheen, a dark band, a big golden potato chip.</summary>
-        static Texture2D SnackPrintTexture(int w, int h, int seed)
-        {
-            var t = NewTex(w, h);
-            t.wrapMode = TextureWrapMode.Clamp;
-            var px = new Color[w * h];
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
+        static Texture2D SnackPrintTexture(int w, int h, int seed) =>
+            PaintTex(NewDecal(w, h), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
                 Color c = new Color(0.7f, 0.2f, 0.12f) * (0.85f + 0.3f * Mathf.Pow(Mathf.Max(0f, Mathf.Cos((u - 0.35f) * 5f)), 3f));
                 if (v > 0.7f && v < 0.92f) c = Color.Lerp(c, new Color(0.18f, 0.08f, 0.06f), 0.8f);           // name band
                 float dx = (u - 0.5f) * 1.25f, dy = (v - 0.36f) * h / w * 1.25f;
@@ -108,37 +90,24 @@ namespace CivEditor
                 if (v < 0.1f && u > 0.2f && u < 0.8f) c = Color.Lerp(c, new Color(0.95f, 0.85f, 0.6f), 0.55f);
                 c = Color.Lerp(c, new Color(0.55f, 0.45f, 0.4f), 0.22f * Fbm(u, v, 4, 3, seed + 1));        // faded, scuffed
                 c.a = 1f;
-                px[y * w + x] = c;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return c;
+            });
 
         /// <summary>The hole the rats chewed: a dark ragged opening with torn silver lining around it.</summary>
-        static Texture2D BiteHoleTexture(int n, int seed)
-        {
-            var t = NewTex(n, n);
-            t.wrapMode = TextureWrapMode.Clamp;
-            var px = new Color[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D BiteHoleTexture(int n, int seed) =>
+            PaintTex(NewDecal(n, n), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
-                float a = Mathf.Atan2(v, u);
-                float r = Mathf.Sqrt(u * u + v * v);
+                float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                float a = Mathf.Atan2(dy, dx);
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
                 float edge = 0.62f + 0.16f * (VNoise(Mathf.Cos(a) * 0.5f + 0.5f, Mathf.Sin(a) * 0.5f + 0.5f, 9, seed) - 0.5f) * 2f
                              + 0.05f * Mathf.Sin(a * 23f);
                 Color c;
                 if (r < edge - 0.12f) c = new Color(0.035f, 0.03f, 0.028f, 1f);
-                else if (r < edge) c = new Color(0.62f, 0.62f, 0.6f, 1f) * (0.8f + 0.3f * VNoise(u, v, 30, seed + 1));
+                else if (r < edge) c = new Color(0.62f, 0.62f, 0.6f, 1f) * (0.8f + 0.3f * VNoise(dx, dy, 30, seed + 1));
                 else c = new Color(0f, 0f, 0f, 0f);
                 c.a = r < edge ? 1f : 0f;
-                px[y * n + x] = c;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return c;
+            });
     }
 }

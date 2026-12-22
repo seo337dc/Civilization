@@ -26,6 +26,13 @@ namespace Civ
         // lines spoken since the current scene began, for the record
         readonly List<string> transcript = new();
 
+        /// <summary>Remembers a spoken line for the record (the latest 24).</summary>
+        void Note(string text)
+        {
+            transcript.Add(text);
+            if (transcript.Count > 24) transcript.RemoveAt(0);
+        }
+
         /// <summary>Starts a new scene for the record: lines said from now on belong to it.</summary>
         public void BeginTranscript() => transcript.Clear();
 
@@ -42,34 +49,15 @@ namespace Civ
             EnsureSprites();
             jSeen = Journal.Entries.Count;   // pages from the last episode are not news
             jPill = KeyPill(root, "J", "기록");
-            jPill.anchorMin = jPill.anchorMax = new Vector2(1f, 0f);
-            jPill.pivot = new Vector2(1f, 0f);
-            jPill.anchoredPosition = new Vector2(-50f - bagPill.sizeDelta.x - 14f, 40f);
-            jPillGroup = jPill.gameObject.AddComponent<CanvasGroup>();
-            jPillGroup.alpha = 0f;
+            Pin(jPill, new Vector2(1f, 0f), new Vector2(-50f - bagPill.sizeDelta.x - 14f, 40f));
+            jPillGroup = Hidden(jPill);
 
             jToast = KeyPill(root, "J", "기록에 남겼다");
-            jToast.anchorMin = jToast.anchorMax = new Vector2(1f, 0f);
-            jToast.pivot = new Vector2(1f, 0f);
-            jToast.anchoredPosition = new Vector2(-50f, 100f);
-            jToastGroup = jToast.gameObject.AddComponent<CanvasGroup>();
-            jToastGroup.alpha = 0f;
+            Pin(jToast, new Vector2(1f, 0f), new Vector2(-50f, 100f));
+            jToastGroup = Hidden(jToast);
 
-            jRoot = new GameObject("Journal", typeof(RectTransform)).GetComponent<RectTransform>();
-            jRoot.SetParent(root, false);
-            Stretch(jRoot);
-            jGroup = jRoot.gameObject.AddComponent<CanvasGroup>();
-            jGroup.alpha = 0f;
-            jRoot.gameObject.SetActive(false);
-
-            var dim = MakeImage("Dim", jRoot, new Color(0f, 0f, 0f, 0.6f));
-            Stretch(dim.rectTransform);
-            var panel = MakeImage("Panel", jRoot, new Color(0.11f, 0.1f, 0.09f, 0.95f)).rectTransform;
-            Place(panel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1180, 840));
-            var edge = MakeImage("Edge", panel, new Color(0.83f, 0.7f, 0.5f, 0.9f));
-            Place(edge.rectTransform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(1180, 3), new Vector2(0.5f, 1f));
-            jTitle = MakeText("Title", panel, 36, TextAnchor.MiddleLeft, new Color(1f, 0.86f, 0.62f));
-            Place(jTitle.rectTransform, new Vector2(0f, 1f), new Vector2(48, -30), new Vector2(700, 50), new Vector2(0f, 1f));
+            RectTransform panel;
+            (jRoot, jGroup, panel, jTitle) = MakeWindow("Journal", root, new Vector2(1180, 840), 0.6f, 0.95f);
 
             for (int i = 0; i < JRows; i++)
             {
@@ -84,10 +72,9 @@ namespace Civ
                 jRows.Add((rt, bg, t, p));
             }
 
-            var frame = jFrame = MakeImage("Frame", panel, new Color(0.83f, 0.7f, 0.5f, 0.35f));
-            Place(frame.rectTransform, new Vector2(0f, 1f), new Vector2(444, -108), new Vector2(644, 364), new Vector2(0f, 1f));
-            jPicture = new GameObject("Picture", typeof(RectTransform)).AddComponent<RawImage>();
-            jPicture.transform.SetParent(panel, false);
+            jFrame = MakeImage("Frame", panel, new Color(0.83f, 0.7f, 0.5f, 0.35f));
+            Place(jFrame.rectTransform, new Vector2(0f, 1f), new Vector2(444, -108), new Vector2(644, 364), new Vector2(0f, 1f));
+            jPicture = MakeRect("Picture", panel).gameObject.AddComponent<RawImage>();
             jPicture.raycastTarget = false;
             Place(jPicture.rectTransform, new Vector2(0f, 1f), new Vector2(446, -110), new Vector2(640, 360), new Vector2(0f, 1f));
             jPlace = MakeText("Place", panel, 21, TextAnchor.UpperLeft, new Color(0.83f, 0.7f, 0.5f));
@@ -103,26 +90,14 @@ namespace Civ
             jEmpty.text = "아직 남긴 기록이 없다.";
             Stretch(jEmpty.rectTransform);
 
-            var close = KeyPill(panel, "J", "닫기");
-            close.anchorMin = close.anchorMax = new Vector2(1f, 0f);
-            close.pivot = new Vector2(1f, 0f);
-            close.anchoredPosition = new Vector2(-48, 30);
-            var esc = KeyPill(panel, "Esc", "닫기");
-            esc.anchorMin = esc.anchorMax = new Vector2(1f, 0f);
-            esc.pivot = new Vector2(1f, 0f);
-            esc.anchoredPosition = new Vector2(-48 - close.sizeDelta.x - 14, 30);
-            var move = KeyPill(panel, "W S", "고르기");
-            move.anchorMin = move.anchorMax = new Vector2(0f, 0f);
-            move.pivot = new Vector2(0f, 0f);
-            move.anchoredPosition = new Vector2(48, 30);
+            WindowKeys(panel, "J", "W S", 30);
         }
 
         public void SetJournalOpen(bool open)
         {
             if (open == journalOpen) return;
             journalOpen = open;
-            UIState.Modal = open;
-            if (!open) UIState.ClosedFrame = Time.frameCount;
+            UIState.SetModal(open);
             if (open)
             {
                 jSel = Mathf.Max(0, Journal.Entries.Count - 1);
@@ -192,25 +167,16 @@ namespace Civ
             jSeen = n;
             jToastGroup.alpha = Mathf.MoveTowards(jToastGroup.alpha, Time.time < jToastUntil && !journalOpen ? 1f : 0f, Time.deltaTime * 3f);
 
-            bool canOpen = n > 0 && interactor && interactor.InputEnabled && interactor.isActiveAndEnabled && !ItemShowcase.Busy && !bagOpen;
+            bool canOpen = n > 0 && WindowsAllowed && !bagOpen;
             jPillGroup.alpha = Mathf.MoveTowards(jPillGroup.alpha, canOpen && !journalOpen && !sceneOn ? 1f : 0f, Time.deltaTime * 3f);
+            SetJournalOpen(WindowWanted(journalOpen, canOpen, Key.J));
+            if (!FadeWindow(jGroup, journalOpen)) return;
 
-            var kb = Keyboard.current;
-            if (journalOpen && !canOpen) SetJournalOpen(false);
-            else if (kb != null && kb.jKey.wasPressedThisFrame && (canOpen || journalOpen)) SetJournalOpen(!journalOpen);
-            else if (journalOpen && kb != null && kb.escapeKey.wasPressedThisFrame) SetJournalOpen(false);
-
-            jGroup.alpha = Mathf.MoveTowards(jGroup.alpha, journalOpen ? 1f : 0f, Time.deltaTime * 8f);
-            if (!journalOpen)
-            {
-                if (jGroup.alpha <= 0f && jRoot.gameObject.activeSelf) jRoot.gameObject.SetActive(false);
-                return;
-            }
             int prev = jSel;
-            if (kb != null && n > 0)
+            if (n > 0)
             {
-                if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) jSel = Mathf.Min(n - 1, jSel + 1);
-                if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) jSel = Mathf.Max(0, jSel - 1);
+                if (Arrows.DownPressed) jSel = Mathf.Min(n - 1, jSel + 1);
+                if (Arrows.UpPressed) jSel = Mathf.Max(0, jSel - 1);
             }
             var mouse = Mouse.current;
             if (mouse != null)

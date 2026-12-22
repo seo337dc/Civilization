@@ -1,10 +1,7 @@
-using System.IO;
 using Civ;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 
 namespace CivEditor
 {
@@ -46,18 +43,9 @@ namespace CivEditor
 
             var sun = BuildMorningLighting();
 
-            var env = new GameObject("Environment").transform;
-            ep0Layout = true;
-            BuildGround(env);
-            BuildBuildings(env);
-            BuildSkyline(env);
-            BuildBridge(env);
-            BuildStreetProps(env);
-            BuildVegetation(env);
-            BuildBounds(env);
+            var env = BuildStreet(ep0: true, lot: false);
             BuildShop(env);
             var mart = BuildMart(env);
-            ep0Layout = false;
 
             var pois = new GameObject("PointsOfInterest").transform;
             TreeCar(pois, new Vector3(2.6f, 0f, 30f));
@@ -65,7 +53,7 @@ namespace CivEditor
             StreetClock(pois, new Vector3(-7.6f, 0.15f, 36f));
 
             makeStatic = false;
-            var doorGlint = Glint(null, new Vector3(-10.1f, 2.5f, 69.6f), 0.2f);
+            var doorGlint = Glint(null, new Vector3(-10.1f, 2.5f, 69.6f));
             doorGlint.name = "DoorGlint";
             doorGlint.AddComponent<Waypoint>().label = "가게 입구";
 
@@ -73,16 +61,10 @@ namespace CivEditor
             BuildBackpackProp(player);
             var cam = BuildCamera(player.transform);
 
-            var sys = new GameObject("GameSystems");
-            var audioGo = new GameObject("ProceduralAudio", typeof(AudioSource));
-            audioGo.transform.SetParent(sys.transform, false);
-            audioGo.AddComponent<ProceduralAudio>();
-            var hud = sys.AddComponent<HUD>();
-            hud.interactor = player.GetComponent<Interactor>();
-            hud.warmth = null;
+            var (sys, hud, _) = SystemsRoot(player, null);
             var dir = sys.AddComponent<EP0Director>();
             dir.player = player;
-            dir.interactor = player.GetComponent<Interactor>();
+            dir.interactor = hud.interactor;
             dir.cam = cam;
             dir.hud = hud;
             dir.doorGlint = doorGlint;
@@ -96,95 +78,14 @@ namespace CivEditor
             dir.shopMin = new Vector2(ShopX1 + 0.2f, ShopZ0);
             dir.shopMax = new Vector2(ShopX0 - 0.4f, ShopZ1);
 
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene, EP0Path);
-            AssetDatabase.SaveAssets();
+            SaveScene(scene, EP0Path);
             Debug.Log("[Civ] EP0 scene built: " + EP0Path);
         }
 
-        // ============================================================ lighting: cold misty morning
-
-        static Light BuildMorningLighting()
-        {
-            var sunGo = new GameObject("Sun");
-            var sun = sunGo.AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.88f, 0.74f);
-            sun.intensity = 2.4f;
-            sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.8f;
-            sunGo.transform.rotation = Quaternion.Euler(24f, 205f, 0f); // low morning sun, lights the shop facade
-
-            var sky = new Material(Shader.Find("Skybox/Procedural"));
-            sky.SetFloat("_SunDisk", 2f);
-            sky.SetFloat("_SunSize", 0.045f);
-            sky.SetFloat("_SunSizeConvergence", 5f);
-            sky.SetFloat("_AtmosphereThickness", 1.05f);
-            sky.SetColor("_SkyTint", new Color(0.52f, 0.56f, 0.6f));
-            sky.SetColor("_GroundColor", new Color(0.36f, 0.35f, 0.33f));
-            sky.SetFloat("_Exposure", 1.15f);
-            AssetDatabase.CreateAsset(sky, $"{Gen}/Materials/MorningSky.mat");
-
-            RenderSettings.skybox = sky;
-            RenderSettings.sun = sun;
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.74f, 0.79f, 0.86f);
-            RenderSettings.ambientEquatorColor = new Color(0.56f, 0.58f, 0.6f);
-            RenderSettings.ambientGroundColor = new Color(0.26f, 0.25f, 0.23f);
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 15f;
-            RenderSettings.fogEndDistance = 270f;
-            RenderSettings.fogColor = new Color(0.72f, 0.75f, 0.78f);
-
-            var ls = new LightingSettings { bakedGI = false };
-            AssetDatabase.CreateAsset(ls, $"{Gen}/Lighting_EP0.lighting");
-            Lightmapping.lightingSettings = ls;
-
-            var vol = new GameObject("PostProcess").AddComponent<Volume>();
-            vol.isGlobal = true;
-            var prof = ScriptableObject.CreateInstance<VolumeProfile>();
-            AssetDatabase.CreateAsset(prof, $"{Gen}/PostProcess_EP0.asset");
-            prof.Add<Tonemapping>(true).mode.Override(TonemappingMode.ACES);
-            var bloom = prof.Add<Bloom>(true);
-            bloom.intensity.Override(0.6f);
-            bloom.threshold.Override(1f);
-            bloom.scatter.Override(0.75f);
-            var ca = prof.Add<ColorAdjustments>(true);
-            ca.postExposure.Override(0.7f);
-            ca.contrast.Override(12f);
-            ca.saturation.Override(-20f);
-            ca.colorFilter.Override(new Color(0.95f, 0.98f, 1f));
-            var st = prof.Add<SplitToning>(true);
-            st.shadows.Override(new Color(0.45f, 0.52f, 0.58f));
-            st.highlights.Override(new Color(1f, 0.9f, 0.78f));
-            var vg = prof.Add<Vignette>(true);
-            vg.intensity.Override(0.3f);
-            vg.smoothness.Override(0.45f);
-            var fg = prof.Add<FilmGrain>(true);
-            fg.type.Override(FilmGrainLookup.Thin1);
-            fg.intensity.Override(0.2f);
-            foreach (var c in prof.components) AssetDatabase.AddObjectToAsset(c, prof);
-            EditorUtility.SetDirty(prof);
-            vol.sharedProfile = prof;
-            return sun;
-        }
-
-        // ============================================================ the abandoned shop
-
         // ============================================================ traces of fifty years
 
-        static GameObject Glint(Transform parent, Vector3 pos, float size)
-        {
-            bool prev = makeStatic;
-            makeStatic = false;
-            // No visible orb any more: just an anchor. The HUD marker draws the ring at this point.
-            var gl = new GameObject("Glint");
-            if (parent) gl.transform.SetParent(parent, false);
-            gl.transform.localPosition = pos;
-            makeStatic = prev;
-            return gl;
-        }
+        /// <summary>An invisible anchor: the HUD marker draws its ring at this point.</summary>
+        static GameObject Glint(Transform parent, Vector3 pos) => Node("Glint", parent, pos).gameObject;
 
         static Examine AddExamine(GameObject go, string label, float range, Vector3 glintPos, params string[] lines)
         {
@@ -192,17 +93,13 @@ namespace CivEditor
             ex.label = label;
             ex.lines = lines;
             ex.range = range;
-            ex.focusOffset = Vector3.zero;
-            ex.glint = Glint(go.transform, glintPos, 0.16f);
-            go.isStatic = false;
+            ex.glint = Glint(go.transform, glintPos);
             return ex;
         }
 
         static void TreeCar(Transform parent, Vector3 pos)
         {
-            var root = new GameObject("POI_TreeThroughCar");
-            root.transform.SetParent(parent, false);
-            root.transform.localPosition = pos;
+            var root = Node("POI_TreeThroughCar", parent, pos).gameObject;
             var t = root.transform;
             Car(t, Vector3.zero, 12f, 1, false);
             // the trunk grew up through the cabin and split the roof
@@ -227,9 +124,7 @@ namespace CivEditor
 
         static void BusShelter(Transform parent, Vector3 pos)
         {
-            var root = new GameObject("POI_BusShelter");
-            root.transform.SetParent(parent, false);
-            root.transform.localPosition = pos;
+            var root = Node("POI_BusShelter", parent, pos).gameObject;
             var t = root.transform;
             Box("Roof", t, new Vector3(0.1f, 2.55f, 0f), new Vector3(1.7f, 0.1f, 3.8f), mRust, new Vector3(0f, 0f, -3f));
             foreach (float z in new[] { -1.75f, 1.75f })
@@ -267,9 +162,7 @@ namespace CivEditor
 
         static void StreetClock(Transform parent, Vector3 pos)
         {
-            var root = new GameObject("POI_StreetClock");
-            root.transform.SetParent(parent, false);
-            root.transform.localPosition = pos;
+            var root = Node("POI_StreetClock", parent, pos).gameObject;
             root.transform.localRotation = Quaternion.Euler(0f, 0f, -4f);
             var t = root.transform;
             Cyl("Base", t, new Vector3(0f, 0.2f, 0f), new Vector3(0.45f, 0.2f, 0.45f), mMetalDark);
@@ -311,166 +204,6 @@ namespace CivEditor
             prop.transform.rotation = Quaternion.Euler(0f, -90f, 0f) * Quaternion.Euler(-10f, 0f, 0f); // pocket faces the door, leaning back
             prop.isStatic = false;
             prop.AddComponent<BackpackPickup>();
-        }
-
-        // ============================================================ preview shots
-
-        /// <summary>Get-up sequence frames from two angles (batch: -executeMethod CivEditor.EP1SceneBuilder.CaptureGetUp).</summary>
-        public static void CaptureGetUp()
-        {
-            EditorSceneManager.OpenScene(EP0Path);
-            var cam = Camera.main;
-            var pc = Object.FindAnyObjectByType<PlayerController>();
-            Directory.CreateDirectory("Builds/Screens");
-            DynamicGI.UpdateEnvironment();
-            pc.SetBackpack(false);
-            pc.SetStaff(false);
-            Vector3 p = pc.transform.position;
-            float[] ts = { 0f, 0.08f, 0.17f, 0.26f, 0.35f, 0.42f, 0.47f, 0.56f, 0.65f, 0.74f, 0.82f, 0.91f };
-            Vector3 front = p + new Vector3(-0.3f, 0.7f, 2.4f);
-            Vector3 top = p + new Vector3(-0.3f, 3.2f, 0.25f);
-            pc.PreviewGetUp(0f);
-            Shot(cam, front, Quaternion.LookRotation(p + Vector3.up * 0.3f - front), "Builds/Screens/getup_warm.png");
-            for (int i = 0; i < ts.Length; i++)
-            {
-                pc.PreviewGetUp(ts[i]);
-                Shot(cam, front, Quaternion.LookRotation(p + new Vector3(-0.3f, 0.3f, 0f) - front), $"Builds/Screens/getup_a{i}.png");
-                Shot(cam, top, Quaternion.LookRotation(p + new Vector3(-0.3f, 0f, 0f) - top, Vector3.forward), $"Builds/Screens/getup_b{i}.png");
-                Vector3 intro = p + new Vector3(1.7f, 0.9f, 1.35f);   // same angle as the in-game wake-up camera, closer
-                Shot(cam, intro, Quaternion.LookRotation(p + Vector3.up * 0.4f - intro), $"Builds/Screens/getup_c{i}.png");
-                Vector3 side = p + new Vector3(2.2f, 0.6f, 0.2f);
-                Shot(cam, side, Quaternion.LookRotation(p + new Vector3(0f, 0.35f, 0.2f) - side), $"Builds/Screens/getup_d{i}.png");
-                Vector3 low = p + new Vector3(-2.4f, 0.12f, 0.4f);    // ground-level, other side: shows anything sinking below the road
-                Shot(cam, low, Quaternion.LookRotation(p + new Vector3(0f, 0.3f, 0.3f) - low), $"Builds/Screens/getup_e{i}.png");
-            }
-            Debug.Log("[Civ] get-up frames captured");
-        }
-
-        /// <summary>Logs how far the body sinks below the road during the get-up, both snapped and with in-game smoothing.</summary>
-        public static void AnalyzeGetUp()
-        {
-            EditorSceneManager.OpenScene(EP0Path);
-            var pc = Object.FindAnyObjectByType<PlayerController>();
-            var cc = pc.GetComponent<CharacterController>();
-            pc.SetBackpack(false);
-            pc.SetStaff(false);
-            Vector3 p = pc.transform.position;
-
-            cc.enabled = false;
-            Physics.SyncTransforms();
-            float groundY = Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out var hit, 10f) ? hit.point.y : float.NaN;
-            cc.enabled = true;
-            Debug.Log($"[Civ] transformY={p.y:F3} groundY={groundY:F3} ({hit.collider?.name}) skin={cc.skinWidth:F3}");
-
-            var filters = pc.GetComponentsInChildren<MeshFilter>(false);
-            float MinY(out string part)
-            {
-                float m = float.MaxValue; part = "";
-                foreach (var mf in filters)
-                {
-                    if (!mf.gameObject.activeInHierarchy || !mf.sharedMesh) continue;
-                    var M = mf.transform.localToWorldMatrix;
-                    foreach (var v in mf.sharedMesh.vertices)
-                    {
-                        float y = M.MultiplyPoint3x4(v).y;
-                        if (y < m) { m = y; part = mf.name; }
-                    }
-                }
-                return m - groundY;
-            }
-            float HipY() => pc.hips.position.y - groundY;
-
-            foreach (bool raw in new[] { true, false })
-            {
-                PlayerController.DisableGroundLift = raw;
-                var sb = new System.Text.StringBuilder($"[Civ] snapped {(raw ? "RAW (no lift)" : "FINAL")} (t: lowest above road | hip height)\n");
-                for (int i = 0; i <= 100; i += 2)
-                {
-                    float t = i / 100f;
-                    pc.PreviewGetUp(t);
-                    float m = MinY(out var part);
-                    sb.AppendLine($"  t={t:F2} {m * 100f,7:F1}cm {part,-14} hip {HipY() * 100f,5:F1}cm{(m < -0.005f ? "   <-- BELOW" : "")}");
-                }
-                Debug.Log(sb.ToString());
-            }
-            PlayerController.DisableGroundLift = false;
-
-            // in-game: Intro tween 0→0.35 (2.4s), look-arounds, 0.35→1 (2.8s), smoothing at 60 fps
-            var sb2 = new System.Text.StringBuilder("[Civ] smoothed FINAL\n");
-            pc.PreviewGetUp(0f);
-            const float dt = 1f / 60f;
-            float time = 0f, worst = 1f; string worstAt = "";
-            void Run(float from, float to, float secs)
-            {
-                for (float s = 0f; s < secs; s += dt, time += dt)
-                {
-                    float t = secs > 0.01f && from != to ? Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, s / secs)) : to;
-                    pc.StepGetUp(t, dt);
-                    float m = MinY(out var part);
-                    if (m < worst) { worst = m; worstAt = $"time {time:F2}s t={t:F2} {part}"; }
-                    if (Mathf.Repeat(time, 0.25f) < dt) sb2.AppendLine($"  {time,5:F2}s t={t:F2} {m * 100f,7:F1}cm {part,-14} hip {HipY() * 100f,5:F1}cm{(m < -0.005f ? "   <-- BELOW" : "")}");
-                }
-            }
-            Run(0f, 0f, 0.5f);
-            Run(0f, 0.35f, 2.4f);
-            Run(0.35f, 0.35f, 2f);
-            Run(0.35f, 1f, 2.8f);
-            Run(1f, 1f, 0.5f);
-            sb2.AppendLine($"  worst {worst * 100f:F1}cm at {worstAt}");
-            Debug.Log(sb2.ToString());
-        }
-
-        public static void CaptureEP0()
-        {
-            EditorSceneManager.OpenScene(EP0Path);
-            var cam = Camera.main;
-            var pc = Object.FindAnyObjectByType<PlayerController>();
-            Directory.CreateDirectory("Builds/Screens");
-            DynamicGI.UpdateEnvironment();
-            pc.SetBackpack(false);
-            pc.SetStaff(false);
-            Vector3 p = pc.transform.position;
-
-            void Pose(float t, float yaw) => pc.PreviewGetUp(t, yaw);
-            Pose(0f, 0f);
-            Shot(cam, p + new Vector3(1.6f, 3.2f, 1.4f), Quaternion.LookRotation(p + Vector3.up * 0.2f - (p + new Vector3(1.6f, 3.2f, 1.4f))), "Builds/Screens/ep0_00.png");
-            Shot(cam, p + new Vector3(1.6f, 3.2f, 1.4f), Quaternion.LookRotation(p + Vector3.up * 0.2f - (p + new Vector3(1.6f, 3.2f, 1.4f))), "Builds/Screens/ep0_01_lying.png");
-            Vector3 side = p + new Vector3(2.6f, 1.2f, 1.6f);
-            Pose(0.35f, -40f);
-            Shot(cam, side, Quaternion.LookRotation(p + Vector3.up * 0.6f - side), "Builds/Screens/ep0_02_sitting.png");
-            Pose(0.65f, 0f);
-            Shot(cam, side, Quaternion.LookRotation(p + Vector3.up * 0.7f - side), "Builds/Screens/ep0_03_kneel.png");
-            Pose(0.85f, 0f);
-            Shot(cam, side, Quaternion.LookRotation(p + Vector3.up * 0.9f - side), "Builds/Screens/ep0_04_rising.png");
-            Pose(1f, 0f);
-            Vector3 street = p + new Vector3(0.8f, 1.8f, -4f);
-            Shot(cam, street, Quaternion.LookRotation(p + new Vector3(0f, 1.6f, 14f) - street), "Builds/Screens/ep0_05_street.png");
-
-            Vector3 c1 = new(-2f, 1.7f, 26f);
-            Shot(cam, c1, Quaternion.LookRotation(new Vector3(2.6f, 2.5f, 30f) - c1), "Builds/Screens/ep0_06_treecar.png");
-            Vector3 c2 = new(4.5f, 1.6f, 42f);
-            Shot(cam, c2, Quaternion.LookRotation(new Vector3(9.2f, 1.4f, 44f) - c2), "Builds/Screens/ep0_07_shelter.png");
-            Vector3 c3 = new(-4f, 2f, 33f);
-            Shot(cam, c3, Quaternion.LookRotation(new Vector3(-7.6f, 3.2f, 36f) - c3), "Builds/Screens/ep0_08_clock.png");
-            Vector3 c4 = new(-2f, 2f, 62f);
-            Shot(cam, c4, Quaternion.LookRotation(new Vector3(-10.5f, 2.2f, 69.6f) - c4), "Builds/Screens/ep0_09_shopfront.png");
-            Vector3 c5 = new(-12.2f, 1.7f, 68.4f);
-            Shot(cam, c5, Quaternion.LookRotation(new Vector3(HoleC.x, 1.1f, HoleC.y) - c5), "Builds/Screens/ep0_10_inside.png");
-            Vector3 c6 = new(HoleC.x + 1.8f, 1.6f, HoleC.y - 1.2f);
-            Shot(cam, c6, Quaternion.LookRotation(new Vector3(HoleC.x, 1.25f, HoleC.y + 0.4f) - c6), "Builds/Screens/ep0_11_backpack.png");
-            Vector3 m1 = new(4f, 2.2f, 100f);
-            Shot(cam, m1, Quaternion.LookRotation(new Vector3(10.5f, 5f, 110f) - m1), "Builds/Screens/ep0_12_martfront.png");
-            Vector3 m2 = new(12.5f, 1.7f, 107.5f);
-            Shot(cam, m2, Quaternion.LookRotation(new Vector3(26f, 1f, 111f) - m2), "Builds/Screens/ep0_13_martinside.png");
-            Vector3 m3 = new(21.5f, 1.5f, 108.2f);
-            Shot(cam, m3, Quaternion.LookRotation(new Vector3(25.3f, 0.3f, 108.8f) - m3), "Builds/Screens/ep0_14_cans.png");
-            Vector3 m4 = new(27.5f, 1.6f, 105.6f);
-            Shot(cam, m4, Quaternion.LookRotation(new Vector3(30.5f, 0.6f, 102.5f) - m4), "Builds/Screens/ep0_15_grain_salt.png");
-            Vector3 m5 = new(28f, 1.7f, 112f);
-            Shot(cam, m5, Quaternion.LookRotation(new Vector3(33f, 1.2f, 109f) - m5), "Builds/Screens/ep0_16_showcase.png");
-            Vector3 m6 = new(18f, 1.6f, 116.2f);
-            Shot(cam, m6, Quaternion.LookRotation(new Vector3(21.4f, 0.2f, 119.6f) - m6), "Builds/Screens/ep0_17_household.png");
-            Debug.Log("[Civ] EP0 screenshots written");
         }
     }
 }

@@ -1,18 +1,49 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Civ
 {
-    /// <summary>Item ids and their Korean display names.</summary>
     /// <summary>Shared UI state. While a full-screen window (the bag) is open, movement, interaction and mouse look pause.</summary>
     public static class UIState
     {
         public static bool Modal;
         /// <summary>Frame a window closed on, so the same Esc press does not also release the cursor.</summary>
         public static int ClosedFrame = -1;
+
+        public static void SetModal(bool on)
+        {
+            Modal = on;
+            if (!on) ClosedFrame = Time.frameCount;
+        }
     }
 
+    /// <summary>Rich-text colours used in the story lines.</summary>
+    public static class Rich
+    {
+        public const string Gold = "#e8c98a";
+        /// <summary>A line of the narrator, as opposed to one he says himself.</summary>
+        public static string Narrate(string s) => $"<color={Gold}><i>{s}</i></color>";
+    }
+
+    /// <summary>WASD or the arrow keys.</summary>
+    public static class Arrows
+    {
+        static Keyboard Kb => Keyboard.current;
+        static bool Held(Key a, Key b) => Kb != null && (Kb[a].isPressed || Kb[b].isPressed);
+        static bool Pressed(Key a, Key b) => Kb != null && (Kb[a].wasPressedThisFrame || Kb[b].wasPressedThisFrame);
+
+        public static bool Up => Held(Key.W, Key.UpArrow);
+        public static bool Down => Held(Key.S, Key.DownArrow);
+        public static bool Left => Held(Key.A, Key.LeftArrow);
+        public static bool Right => Held(Key.D, Key.RightArrow);
+        public static bool UpPressed => Pressed(Key.W, Key.UpArrow);
+        public static bool DownPressed => Pressed(Key.S, Key.DownArrow);
+        public static bool LeftPressed => Pressed(Key.A, Key.LeftArrow);
+        public static bool RightPressed => Pressed(Key.D, Key.RightArrow);
+    }
+
+    /// <summary>Item ids and their Korean display names.</summary>
     public static class ItemIds
     {
         public const string Stick = "stick";
@@ -96,5 +127,4 @@ namespace Civ
         public static void Register(IInteractable i) { if (!All.Contains(i)) All.Add(i); }
         public static void Unregister(IInteractable i) => All.Remove(i);
     }
-
 }

@@ -1,7 +1,4 @@
-using System.Collections.Generic;
-using UnityEditor;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace CivEditor
 {
@@ -14,9 +11,6 @@ namespace CivEditor
     {
         static Material[] mBrickT, mPlasterT, mSignT;
         static Material mStoneT, mFrameT, mFrameWood, mInterior, mGlassOld, mIvy, mIvyHang, mStreak;
-        static readonly Dictionary<Material, float> worldUV = new();
-        static Object meshBank;
-        static int meshCount;
 
         // ============================================================ materials & textures
 
@@ -25,12 +19,9 @@ namespace CivEditor
             worldUV.Clear();
             meshBank = null;
 
-            var brickA = SaveTex(BrickTexture(512, out var brickH), "BrickAlbedo");
-            var brickN = SaveTex(NormalFromHeight(brickH, 512, 5f), "BrickNormal");
-            var plasterA = SaveTex(PlasterTexture(512, out var plasterH), "PlasterAlbedo");
-            var plasterN = SaveTex(NormalFromHeight(plasterH, 512, 4f), "PlasterNormal");
-            var stoneA = SaveTex(StoneTexture(256, out var stoneH), "StoneAlbedo");
-            var stoneN = SaveTex(NormalFromHeight(stoneH, 256, 3f), "StoneNormal");
+            var (brickA, brickN) = SaveSurface("Brick", BrickTexture(512, out var brickH), brickH, 5f);
+            var (plasterA, plasterN) = SaveSurface("Plaster", PlasterTexture(512, out var plasterH), plasterH, 4f);
+            var (stoneA, stoneN) = SaveSurface("Stone", StoneTexture(256, out var stoneH), stoneH, 3f);
 
             mBrickT = new[]
             {
@@ -59,98 +50,6 @@ namespace CivEditor
             mIvy = CutoutMat("Ivy", SaveTex(IvyPatchTexture(512, 512, 1), "IvyPatch"), new Color(0.9f, 1f, 0.85f));
             mIvyHang = CutoutMat("IvyHang", SaveTex(IvyHangTexture(256, 512, 2), "IvyHang"), new Color(0.9f, 1f, 0.85f));
             mStreak = TransparentMat("Streak", SaveTex(StreakTexture(64, 256), "Streak"), new Color(0.1f, 0.085f, 0.07f, 0.55f));
-        }
-
-        static Texture2D SaveTex(Texture2D t, string name)
-        {
-            t.name = name;
-            AssetDatabase.CreateAsset(t, $"{Gen}/Tex_{name}.asset");
-            return t;
-        }
-
-        static Material TexMat(string name, Texture2D albedo, Texture2D normal, Color tint, float tile, float smooth = 0.06f)
-        {
-            var m = Mat(name, tint, smooth);
-            m.SetTexture("_BaseMap", albedo);
-            m.SetTexture("_BumpMap", normal);
-            m.SetFloat("_BumpScale", 1f);
-            m.EnableKeyword("_NORMALMAP");
-            worldUV[m] = tile;
-            EditorUtility.SetDirty(m);
-            return m;
-        }
-
-        static Material CutoutMat(string name, Texture2D tex, Color tint)
-        {
-            var m = Mat(name, tint, 0.12f);
-            m.SetTexture("_BaseMap", tex);
-            m.SetFloat("_AlphaClip", 1f);
-            m.SetFloat("_Cutoff", 0.45f);
-            m.EnableKeyword("_ALPHATEST_ON");
-            m.SetFloat("_Cull", 0f);
-            m.doubleSidedGI = true;
-            m.renderQueue = (int)RenderQueue.AlphaTest;
-            m.SetOverrideTag("RenderType", "TransparentCutout");
-            EditorUtility.SetDirty(m);
-            return m;
-        }
-
-        static Material TransparentMat(string name, Texture2D tex, Color tint)
-        {
-            var m = Mat(name, tint, 0.05f);
-            m.SetTexture("_BaseMap", tex);
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-            m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_ZWrite", 0f);
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.renderQueue = (int)RenderQueue.Transparent;
-            EditorUtility.SetDirty(m);
-            return m;
-        }
-
-        // ---------- tileable noise
-
-        static float Hash(int x, int y, int seed)
-        {
-            unchecked
-            {
-                uint h = (uint)(x * 374761393 + y * 668265263 + seed * 982451653);
-                h = (h ^ (h >> 13)) * 1274126177u;
-                return ((h ^ (h >> 16)) & 0xFFFFFF) / (float)0xFFFFFF;
-            }
-        }
-
-        /// <summary>Value noise on a lattice of `period` cells that wraps (so textures tile). u,v in [0,1).</summary>
-        static float VNoise(float u, float v, int period, int seed)
-        {
-            float x = u * period, y = v * period;
-            int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
-            float fx = x - x0, fy = y - y0;
-            fx = fx * fx * (3f - 2f * fx);
-            fy = fy * fy * (3f - 2f * fy);
-            int Wx(int i) => ((i % period) + period) % period;
-            float a = Hash(Wx(x0), Wx(y0), seed), b = Hash(Wx(x0 + 1), Wx(y0), seed);
-            float c = Hash(Wx(x0), Wx(y0 + 1), seed), d = Hash(Wx(x0 + 1), Wx(y0 + 1), seed);
-            return Mathf.Lerp(Mathf.Lerp(a, b, fx), Mathf.Lerp(c, d, fx), fy);
-        }
-
-        static float Fbm(float u, float v, int basePeriod, int octaves, int seed)
-        {
-            float s = 0f, amp = 0.5f, norm = 0f;
-            int p = basePeriod;
-            for (int o = 0; o < octaves; o++)
-            {
-                s += VNoise(u, v, p, seed + o * 17) * amp;
-                norm += amp;
-                amp *= 0.5f;
-                p *= 2;
-            }
-            return s / norm;
         }
 
         // ---------- brick
@@ -191,45 +90,28 @@ namespace CivEditor
             return col;
         }
 
-        static Texture2D BrickTexture(int n, out float[] height)
-        {
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
-            var px = new Color[n * n];
-            height = new float[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D BrickTexture(int n, out float[] height) =>
+            PaintTex(NewTex(n, n), out height, (int x, int y, float u, float v, out float h) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
-                var c = BrickSample(u, v, out float h);
+                var c = BrickSample(u, v, out h);
                 float grime = Fbm(u, v, 4, 3, 91);
                 c *= Mathf.Lerp(0.78f, 1.08f, grime);
                 c.a = 1f;
-                px[y * n + x] = c;
-                height[y * n + x] = h;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return c;
+            });
 
         // ---------- plaster (with spalled patches showing brick underneath)
 
-        static Texture2D PlasterTexture(int n, out float[] height)
-        {
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
-            var px = new Color[n * n];
-            height = new float[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D PlasterTexture(int n, out float[] height) =>
+            PaintTex(NewTex(n, n), out height, (int x, int y, float u, float v, out float h) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float base1 = Fbm(u, v, 8, 5, 5);
                 float stain = Fbm(u, v, 3, 4, 23);
                 float spall = Fbm(u, v, 5, 4, 57);
                 float tone = 0.78f + (base1 - 0.5f) * 0.18f;
                 tone *= Mathf.Lerp(0.72f, 1.05f, Mathf.SmoothStep(0.25f, 0.75f, stain));
                 Color c = new Color(tone, tone * 0.97f, tone * 0.92f);
-                float h = 0.75f + (base1 - 0.5f) * 0.3f;
+                h = 0.75f + (base1 - 0.5f) * 0.3f;
                 if (spall > 0.74f)
                 {
                     // plaster fallen off: recessed brick
@@ -242,25 +124,14 @@ namespace CivEditor
                 float cr = Mathf.Abs(VNoise(u, v, 16, 77) - 0.5f) + Mathf.Abs(VNoise(u, v, 32, 78) - 0.5f) * 0.5f;
                 if (cr < 0.018f) { c *= 0.55f; h -= 0.25f; }
                 c.a = 1f;
-                px[y * n + x] = c;
-                height[y * n + x] = h;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return c;
+            });
 
         // ---------- dressed stone (cornices, sills, plinths)
 
-        static Texture2D StoneTexture(int n, out float[] height)
-        {
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
-            var px = new Color[n * n];
-            height = new float[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D StoneTexture(int n, out float[] height) =>
+            PaintTex(NewTex(n, n), out height, (int x, int y, float u, float v, out float h) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float row = v * 4f;
                 int r = Mathf.FloorToInt(row);
                 float fy = row - r;
@@ -270,36 +141,12 @@ namespace CivEditor
                 float nz = Fbm(u, v, 8, 4, 13);
                 float tone = 0.72f + (nz - 0.5f) * 0.2f;
                 tone *= 0.85f + 0.15f * Hash(Mathf.FloorToInt(bx) & 1, r & 3, 5);
-                float h = 0.8f + (nz - 0.5f) * 0.3f;
+                h = 0.8f + (nz - 0.5f) * 0.3f;
                 if (joint < 0.03f) { tone *= 0.6f; h = 0.2f; }
                 float dirt = Fbm(u, v, 2, 3, 31);
                 tone *= Mathf.Lerp(0.75f, 1.05f, dirt);
-                px[y * n + x] = new Color(tone, tone * 0.98f, tone * 0.93f, 1f);
-                height[y * n + x] = h;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
-
-        /// <summary>Tangent-space normal map from a wrapping height field. Encoded (x, y, z, 1) so it unpacks as RGB or AG.</summary>
-        static Texture2D NormalFromHeight(float[] h, int n, float strength)
-        {
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
-            var px = new Color[n * n];
-            float H(int x, int y) => h[((y + n) % n) * n + ((x + n) % n)];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                float dx = (H(x + 1, y) - H(x - 1, y)) * strength;
-                float dy = (H(x, y + 1) - H(x, y - 1)) * strength;
-                var nv = new Vector3(-dx, -dy, 1f).normalized;
-                px[y * n + x] = new Color(nv.x * 0.5f + 0.5f, nv.y * 0.5f + 0.5f, nv.z * 0.5f + 0.5f, 1f);
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return new Color(tone, tone * 0.98f, tone * 0.93f, 1f);
+            });
 
         // ---------- ivy / leaves (alpha cut-out)
 
@@ -309,7 +156,7 @@ namespace CivEditor
             new(0.24f, 0.34f, 0.11f), new(0.3f, 0.4f, 0.14f), new(0.36f, 0.44f, 0.17f),
         };
 
-        static void DrawLeaf(Color[] px, int w, int h, float cx, float cy, float len, float wid, float ang, Color col, bool wrapX)
+        static void DrawLeaf(Color[] px, int w, int h, float cx, float cy, float len, float wid, float ang, Color col)
         {
             float ca = Mathf.Cos(ang), sa = Mathf.Sin(ang);
             int r = Mathf.CeilToInt(len);
@@ -318,8 +165,7 @@ namespace CivEditor
                 if (y < 0 || y >= h) continue;
                 for (int x = Mathf.FloorToInt(cx - r); x <= cx + r; x++)
                 {
-                    int xx = x;
-                    if (wrapX) xx = ((x % w) + w) % w; else if (x < 0 || x >= w) continue;
+                    if (x < 0 || x >= w) continue;
                     float dx = x - cx, dy = y - cy;
                     float lx = dx * ca + dy * sa, ly = -dx * sa + dy * ca;   // along / across the leaf
                     float t = lx / len;                                       // -1 tip … +1 base
@@ -329,7 +175,7 @@ namespace CivEditor
                     float shade = 0.85f + 0.3f * (ly / Mathf.Max(half, 0.01f)) * 0.5f + (Mathf.Abs(ly) < 0.6f ? 0.08f : 0f); // midrib
                     var c = col * shade;
                     c.a = 1f;
-                    px[y * w + xx] = c;
+                    px[y * w + x] = c;
                 }
             }
         }
@@ -362,13 +208,10 @@ namespace CivEditor
                     float rag = VNoise(u, v, 6, seed * 13) * 0.22f;
                     if (edge < 0.04f + rag) continue;
                     float len = Rr(7f, 13f), ang = Rr(0f, Mathf.PI * 2f);
-                    DrawLeaf(px, w, h, u * w, v * h, len, len * Rr(0.45f, 0.65f), ang, LeafShades[layer] * Rr(0.9f, 1.1f), false);
+                    DrawLeaf(px, w, h, u * w, v * h, len, len * Rr(0.45f, 0.65f), ang, LeafShades[layer] * Rr(0.9f, 1.1f));
                 }
             }
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
+            return FillTex(NewDecal(w, h, 1), px);
         }
 
         /// <summary>Ivy hanging in strands from the top edge, dense at the top and ragged at the bottom.</summary>
@@ -383,7 +226,7 @@ namespace CivEditor
             {
                 float u = Rr(0.03f, 0.97f), v = 1f - Rr(0f, 0.14f) * Rr(0.3f, 1f);
                 float len = Rr(6f, 11f);
-                DrawLeaf(px, w, h, u * w, v * h - 4f, len, len * 0.55f, Rr(0f, 6.28f), LeafShades[r.Next(LeafShades.Length)], false);
+                DrawLeaf(px, w, h, u * w, v * h - 4f, len, len * 0.55f, Rr(0f, 6.28f), LeafShades[r.Next(LeafShades.Length)]);
             }
             for (int s = 0; s < 16; s++)
             {
@@ -403,91 +246,23 @@ namespace CivEditor
                         float side = (k / 5) % 2 == 0 ? 1f : -1f;
                         float len = Rr(5f, 9f) * Mathf.Lerp(0.75f, 1f, (y - end) / Mathf.Max(1f, h - end));
                         DrawLeaf(px, w, h, x + side * len * 0.6f, y - 2f, len, len * 0.55f, side > 0 ? Rr(-0.4f, 0.6f) : Mathf.PI + Rr(-0.6f, 0.4f),
-                            LeafShades[r.Next(LeafShades.Length)], false);
+                            LeafShades[r.Next(LeafShades.Length)]);
                     }
                 }
             }
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
+            return FillTex(NewDecal(w, h, 1), px);
         }
 
-        static Texture2D StreakTexture(int w, int h)
-        {
-            var px = new Color[w * h];
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
+        static Texture2D StreakTexture(int w, int h) =>
+            PaintTex(NewDecal(w, h, 1), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;        // v=1 top (under the sill)
+                // v = 1 is the top (under the sill)
                 float cols = VNoise(u, 0.5f, 12, 5) * 0.7f + VNoise(u, 0.5f, 30, 6) * 0.3f;
                 float len = 0.2f + cols * 0.8f;                        // streak length per column
                 float a = Mathf.Clamp01((v - (1f - len)) / len);
                 a = a * a * Mathf.SmoothStep(0f, 0.12f, Mathf.Min(u, 1f - u));
-                px[y * w + x] = new Color(1f, 1f, 1f, a * (0.35f + cols * 0.65f));
-            }
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
-
-        // ============================================================ mesh merging
-
-        /// <summary>Merges every renderer under root into one mesh per (material, shadow) pair. Textured materials get
-        /// world-space UVs so brick/plaster run continuously across all the pieces. Colliders are kept.</summary>
-        static void MergeGroup(Transform root, string label)
-        {
-            var groups = new Dictionary<(Material, bool), List<CombineInstance>>();
-            var kill = new List<GameObject>();
-            var toLocal = root.worldToLocalMatrix;
-            foreach (var mr in root.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                var mf = mr.GetComponent<MeshFilter>();
-                if (!mf || !mf.sharedMesh || mr.GetComponent<ParticleSystem>()) continue;
-                var key = (mr.sharedMaterial, mr.shadowCastingMode != ShadowCastingMode.Off);
-                if (!groups.TryGetValue(key, out var list)) groups[key] = list = new List<CombineInstance>();
-                list.Add(new CombineInstance { mesh = mf.sharedMesh, transform = toLocal * mr.transform.localToWorldMatrix });
-                if (mr.GetComponent<Collider>()) { Object.DestroyImmediate(mr); Object.DestroyImmediate(mf); }
-                else kill.Add(mr.gameObject);
-            }
-            foreach (var go in kill) if (go && go.transform.childCount == 0) Object.DestroyImmediate(go);
-
-            var toWorld = root.localToWorldMatrix;
-            foreach (var kv in groups)
-            {
-                var (mat, shadows) = kv.Key;
-                var mesh = new Mesh { name = $"{label}_{mat.name}_{meshCount++}", indexFormat = IndexFormat.UInt32 };
-                mesh.CombineMeshes(kv.Value.ToArray(), true, true);
-                if (worldUV.TryGetValue(mat, out float tile))
-                {
-                    var v = mesh.vertices;
-                    var nrm = mesh.normals;
-                    var uv = new Vector2[v.Length];
-                    for (int i = 0; i < v.Length; i++)
-                    {
-                        Vector3 p = toWorld.MultiplyPoint3x4(v[i]);
-                        Vector3 nn = toWorld.MultiplyVector(nrm[i]);
-                        float ax = Mathf.Abs(nn.x), ay = Mathf.Abs(nn.y), az = Mathf.Abs(nn.z);
-                        if (ax >= ay && ax >= az) uv[i] = new Vector2(p.z * Mathf.Sign(nn.x), p.y) / tile;
-                        else if (ay >= az) uv[i] = new Vector2(p.x, p.z) / tile;
-                        else uv[i] = new Vector2(-p.x * Mathf.Sign(nn.z), p.y) / tile;
-                    }
-                    mesh.uv = uv;
-                    mesh.RecalculateTangents();
-                }
-                mesh.RecalculateBounds();
-                Bank(mesh);
-
-                var go = new GameObject("M_" + mat.name);
-                go.transform.SetParent(root, false);
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var r = go.AddComponent<MeshRenderer>();
-                r.sharedMaterial = mat;
-                r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
-                go.isStatic = makeStatic;
-            }
-        }
+                return new Color(1f, 1f, 1f, a * (0.35f + cols * 0.65f));
+            });
 
         // ============================================================ buildings
 
@@ -512,7 +287,7 @@ namespace CivEditor
             float len = zb - za;
             float zc = (za + zb) * 0.5f;
             float depth = R(12f, 18f);
-            Vector3 rot = new Vector3(0f, side > 0f ? -90f : 90f, 0f);    // quads facing the street
+            Vector3 rot = FacingStreet(side);
             float Out(float d) => side * (face - d);                       // x of something standing d metres proud of the wall
 
             bool brick = Chance(0.55f);
@@ -671,17 +446,7 @@ namespace CivEditor
                 float ih = R(3f, Mathf.Max(4f, TopAt(iz) * R(0.4f, 0.95f)));
                 float iw = R(1.8f, 4f);
                 float iy = Chance(0.6f) ? 0f : groundH;
-                // a column of overlapping square clumps, thinning toward the top (keeps the leaves unstretched)
-                float y = iy;
-                int k = 0;
-                while (y < iy + ih)
-                {
-                    float s = iw * Mathf.Lerp(1.15f, 0.6f, (y - iy) / ih) * R(0.85f, 1.1f);
-                    Prim(PrimitiveType.Quad, "IvyClimb", b, new Vector3(Out(0.3f + (i * 6 + k % 6) * 0.012f), y + s * 0.5f, iz + R(-0.4f, 0.4f) * s),
-                        new Vector3(s, s, 1f), mIvy, rot + new Vector3(0f, 0f, R(-12f, 12f)), false);
-                    y += s * 0.62f;
-                    k++;
-                }
+                IvyColumn(b, side, iy, ih, iz, iw, i, 1.15f, 0.6f, 0.4f);
             }
             int hang = rng.Next(2, 6);
             for (int i = 0; i < hang; i++)
@@ -697,31 +462,33 @@ namespace CivEditor
             {
                 float iz = R(za + 0.5f, zb - 0.5f), s = R(0.8f, 1.8f);
                 Vector3 p = new Vector3(Out(R(0.3f, 0.9f)), s * 0.42f, iz);
-                Prim(PrimitiveType.Quad, "Shrub", b, p, new Vector3(s * 1.4f, s, 1f), mIvy, rot + new Vector3(0f, R(-30f, 30f), 0f), false);
-                Prim(PrimitiveType.Quad, "Shrub", b, p, new Vector3(s * 1.2f, s, 1f), mIvy, new Vector3(0f, R(-30f, 30f), 0f), false);
+                Shrub(b, side, p, s);
             }
         }
 
-        static float Rf() => (float)rng.NextDouble();
+        /// <summary>Euler angles of a quad on a facade, facing the street.</summary>
+        static Vector3 FacingStreet(float side) => new Vector3(0f, side > 0f ? -90f : 90f, 0f);
 
-        /// <summary>Street views for judging the buildings (batch: -executeMethod CivEditor.EP1SceneBuilder.CaptureCity).</summary>
-        public static void CaptureCity()
+        /// <summary>Ivy climbing a facade: a column of overlapping square clumps, thinning toward the top (keeps the leaves unstretched).</summary>
+        static void IvyColumn(Transform b, float side, float y0, float height, float z, float width, int layer, float scaleBottom, float scaleTop, float jitter)
         {
-            UnityEditor.SceneManagement.EditorSceneManager.OpenScene(EP0Path);
-            var cam = Camera.main;
-            System.IO.Directory.CreateDirectory("Builds/Screens");
-            DynamicGI.UpdateEnvironment();
-            var pc = Object.FindAnyObjectByType<Civ.PlayerController>();
-            if (pc) { pc.PreviewGetUp(1f); pc.transform.position = new Vector3(0.5f, 0.05f, 16f); pc.PreviewGetUp(1f); }
-            void S(Vector3 pos, Vector3 look, string n) => Shot(cam, pos, Quaternion.LookRotation(look - pos), $"Builds/Screens/city_{n}.png");
-            S(new Vector3(0.5f, 1.2f, 5f), new Vector3(0.5f, 5f, 60f), "0");
-            S(new Vector3(0.5f, 1.4f, 11f), new Vector3(0.2f, 2.2f, 30f), "1_street");
-            S(new Vector3(-4f, 1.7f, 20f), new Vector3(10.5f, 7f, 30f), "2_right");
-            S(new Vector3(4f, 1.7f, 30f), new Vector3(-10.5f, 7f, 42f), "3_left");
-            S(new Vector3(6f, 1.6f, 44f), new Vector3(10.5f, 4f, 50f), "4_close");
-            S(new Vector3(0f, 2f, 80f), new Vector3(0f, 18f, 180f), "5_towers");
-            S(new Vector3(-1.5f, 1.7f, 22f), new Vector3(2.6f, 3f, 30f), "6_treecar");
-            Debug.Log("[Civ] city shots captured");
+            float y = y0;
+            int k = 0;
+            while (y < y0 + height)
+            {
+                float s = width * Mathf.Lerp(scaleBottom, scaleTop, (y - y0) / height) * R(0.85f, 1.1f);
+                Prim(PrimitiveType.Quad, "IvyClimb", b, new Vector3(side * (10.5f - (0.3f + (layer * 6 + k % 6) * 0.012f)), y + s * 0.5f, z + R(-jitter, jitter) * s),
+                    new Vector3(s, s, 1f), mIvy, FacingStreet(side) + new Vector3(0f, 0f, R(-12f, 12f)), false);
+                y += s * 0.62f;
+                k++;
+            }
+        }
+
+        /// <summary>Two crossed ivy cards at the foot of a wall.</summary>
+        static void Shrub(Transform b, float side, Vector3 p, float s)
+        {
+            Prim(PrimitiveType.Quad, "Shrub", b, p, new Vector3(s * 1.4f, s, 1f), mIvy, FacingStreet(side) + new Vector3(0f, R(-30f, 30f), 0f), false);
+            Prim(PrimitiveType.Quad, "Shrub", b, p, new Vector3(s * 1.2f, s, 1f), mIvy, new Vector3(0f, R(-30f, 30f), 0f), false);
         }
 
         static void Window(Transform b, float side, float z, float yc, float w, float h, Material frame, Material trim, bool arched)

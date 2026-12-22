@@ -79,8 +79,32 @@ namespace Civ
             yield return Snap("3_built");
             if (fire.CurrentState != FirePit.State.Built) { Fail("fire pit not built"); yield break; }
 
+            if (!interactor.Inventory.Has(ItemIds.Knife, 1)) { Fail("knife not carried over from EP.0"); yield break; }
+            if (quest.CurrentStep != QuestManager.Step.Carve) { Fail("expected Carve step"); yield break; }
+            for (float h = 0f; h < 0.6f; h += 0.05f) { fire.SetHoldProgress(h); yield return null; }
+            yield return Snap("3b_carving");
+            fire.Interact(interactor);
+            yield return null;
+            if (fire.CurrentState != FirePit.State.Carved || quest.CurrentStep != QuestManager.Step.Ignite) { Fail("groove not carved"); yield break; }
+
+            // first attempt: the long slow push fails
             for (float h = 0f; h < 1f; h += 0.05f) { fire.SetHoldProgress(h); yield return null; }
             fire.Interact(interactor);
+            yield return null;
+            if (fire.CurrentState != FirePit.State.Carved || !fire.Learned || quest.CurrentStep != QuestManager.Step.Rhythm) { Fail("first rub should fail"); yield break; }
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return Snap("3c_failed");
+
+            // second attempt: the stroke game, auto-played
+            FireRub.Auto = true;
+            fire.Interact(interactor);
+            yield return null;
+            if (!fire.rub || !fire.rub.Running) { Fail("stroke game did not start"); yield break; }
+            yield return WaitFor(() => fire.rub.Heat > 60f, 30f, "rub heat");
+            if (failed) yield break;
+            yield return Snap("3d_rubbing");
+            yield return WaitFor(() => fire.CurrentState == FirePit.State.Lit, 30f, "rub to fire");
+            if (failed) yield break;
             yield return null;
             if (fire.CurrentState != FirePit.State.Lit || quest.CurrentStep != QuestManager.Step.Done) { Fail("fire not lit"); yield break; }
             if (!FirePit.IsWarmAt(interactor.transform.position)) { Fail("player not warm near fire"); yield break; }

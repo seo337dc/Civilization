@@ -11,7 +11,7 @@
 | 에피소드 | 내용 |
 | --- | --- |
 | EP.0 깨어남 | 길 위에서 눈을 뜬다. 주변을 둘러보고, 가게에서 배낭을 줍고, 대형마트를 뒤진다. 부푼 통조림은 버리고 소금과 주방칼을 챙긴다. 해가 지기 시작하면 마트를 빠져나온다. |
-| EP.1 첫 번째 불 | 해 질 녘 폐허에서 나뭇가지, 마른 풀, 돌을 모은다. 빈터에 모닥불 자리를 만들고 나무를 비벼 불을 붙인다. 체온이 다 떨어지기 전에 끝내야 한다. |
+| EP.1 첫 번째 불 | 해 질 녘 폐허에서 나뭇가지, 마른 풀, 돌을 모은다. 빈터에 모닥불 자리를 만들고 칼로 밑판에 홈을 판다. 길게 밀어 봐야 연기만 나다 말고, 짧고 빠르게 박자를 맞춰 밀어야 불이 붙는다. 체온이 다 떨어지기 전에 끝내야 한다. |
 
 ## 조작
 
@@ -21,7 +21,8 @@
 | 마우스 | 시점 |
 | Shift | 달리기 |
 | Space | 점프, 대사 바로 넘기기 |
-| E | 살펴보기, 줍기 (길게 누르면 나무 비비기) |
+| E | 살펴보기, 줍기 (길게 누르면 홈 파기, 나무 비비기) |
+| A, D | 나무 비비기에서 번갈아 눌러 막대 밀기 |
 | I | 가방 열기 (배낭을 주운 뒤) |
 | J | 기록 열기 (기록이 생긴 뒤) |
 | F | 열어 보기 (통조림 장면) |
@@ -43,7 +44,7 @@
 | 메뉴 | 하는 일 |
 | --- | --- |
 | Civilization → Build EP0 Scene | 게임 씬 전체를 만들고 EP.0을 연다 |
-| Civilization → Build EP1 Scene | 게임 씬 전체를 만든다 (씬은 열지 않음) |
+| Civilization → Build EP1 Scene | 게임 씬 전체를 만들고 EP.1을 연다 |
 | Civilization → Build Environment Test Scene (Ctrl+Shift+E) | 건물, 도로, 자동차, 나무만 있는 시험용 씬. 10초 정도면 만들어진다 |
 | Civilization → Build Character Test Scene | 캐릭터 동작만 확인하는 씬 |
 | Civilization → Build Windows Player | `Builds/Windows/FirstFire.exe`로 빌드한다 |
@@ -63,6 +64,10 @@ Assets/
       SnackBuilder.cs                         EP.0 과자 봉지 모델과 부스러기
       PaperCutBuilder.cs                      EP.0 칼 포장과 종이 자르기 소품
       EP1SceneBuilder.cs                      공통 재질, EP.1 씬, 빌드 메뉴
+      BuilderCore.cs, MaterialKit.cs, TextureKit.cs   모든 빌더가 쓰는 도형, 재질, 텍스처 도구
+      StreetBuilder.cs                        모든 야외 씬이 함께 쓰는 거리
+      LightingBuilder.cs                      에피소드별 해, 하늘, 안개, 후처리
+      Preview/                                확인용 스크린샷
       CityBuilder.cs                          폐건물 (벽돌, 회반죽, 창문, 비상계단, 담쟁이)
       RoadBuilder.cs                          아스팔트, 보도, 연석, 무너진 고가도로
       PropsBuilder.cs                         버려진 자동차, 나무, 덤불, 잡초

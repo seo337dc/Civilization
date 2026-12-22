@@ -1,5 +1,4 @@
 using Civ;
-using UnityEditor;
 using UnityEngine;
 
 namespace CivEditor
@@ -9,14 +8,6 @@ namespace CivEditor
     public static partial class EP1SceneBuilder
     {
         static Material mBlister, mFlyerL, mFlyerR, mCutGuide, mCutLine;
-
-        static Material UnlitMat(string name, Color c)
-        {
-            var m = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = name };
-            m.SetColor("_BaseColor", c);
-            AssetDatabase.CreateAsset(m, $"{Gen}/Materials/{name}.mat");
-            return m;
-        }
 
         static void CreatePaperCutMaterials()
         {
@@ -56,9 +47,7 @@ namespace CivEditor
             bool prev = makeStatic;
             makeStatic = false;
 
-            var root = new GameObject("Paper_POI");
-            root.transform.SetParent(g, false);
-            root.transform.position = new Vector3(23.3f, 0f, 119.3f);
+            var root = Node("Paper_POI", g, new Vector3(23.3f, 0f, 119.3f)).gameObject;
             var t = root.transform;
             const float top = 0.48f;
             Box("Carton", t, new Vector3(0f, (top - 0.04f) * 0.5f + 0.04f, 0f), new Vector3(0.62f, top - 0.04f, 0.52f), mCardboard);
@@ -71,16 +60,8 @@ namespace CivEditor
             {
                 var h = Prim(PrimitiveType.Quad, n, sheet, new Vector3(sx * w * 0.25f, 0f, 0f), new Vector3(w * 0.5f, len, 1f), m,
                     new Vector3(90f, 0f, 0f), false).transform;
-                var tg = new GameObject("Word");
-                tg.transform.SetParent(sheet, false);
-                tg.transform.localPosition = new Vector3(sx * w * 0.25f, 0.0006f, len * 0.5f - 0.04f);
-                tg.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                tg.transform.SetParent(h, true);
-                var wt = tg.AddComponent<WorldText>();
-                wt.text = word;
-                wt.characterSize = 0.0042f;
-                wt.color = new Color(0.93f, 0.88f, 0.76f);
-                wt.material = mSignText;
+                Lettering("Word", sheet, new Vector3(sx * w * 0.25f, 0.0006f, len * 0.5f - 0.04f), Quaternion.Euler(90f, 0f, 0f), word, 0.0042f,
+                    new Color(0.93f, 0.88f, 0.76f), mSignText).transform.SetParent(h, true);
                 return h;
             }
             var halfL = Half("HalfL", -1f, mFlyerL, "알뜰");
@@ -124,17 +105,12 @@ namespace CivEditor
         /// product pictures with price bursts, small print, a fold crease and water stains.</summary>
         static Texture2D FlyerTexture(int w, int h, int seed)
         {
-            var t = NewTex(w, h);
-            t.wrapMode = TextureWrapMode.Clamp;
-            var px = new Color[w * h];
             var red = new Color(0.62f, 0.2f, 0.16f);
             var yellow = new Color(0.86f, 0.7f, 0.3f);
             Color[] goods = { new(0.7f, 0.3f, 0.2f), new(0.45f, 0.58f, 0.3f), new(0.85f, 0.6f, 0.3f), new(0.55f, 0.35f, 0.25f), new(0.35f, 0.45f, 0.6f), new(0.8f, 0.75f, 0.55f) };
             float aspect = (float)h / w;
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
+            return PaintTex(NewDecal(w, h), (x, y, u, v) =>
             {
-                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
                 Color c = new Color(0.84f, 0.8f, 0.7f) * (0.9f + 0.12f * Fbm(u, v, 8, 3, seed));
                 if (v > 0.82f && v < 0.98f && u > 0.03f && u < 0.97f) c = Color.Lerp(c, red, 0.9f);           // header band
                 if (v > 0.8f && v < 0.812f && u > 0.03f && u < 0.97f) c = Color.Lerp(c, yellow, 0.8f);
@@ -169,11 +145,8 @@ namespace CivEditor
                 float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
                 if (edge < 0.012f) c *= 0.8f;
                 c.a = 1f;
-                px[y * w + x] = c;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
+                return c;
+            });
         }
     }
 }

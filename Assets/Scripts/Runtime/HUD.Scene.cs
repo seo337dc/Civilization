@@ -18,17 +18,13 @@ namespace Civ
 
         const float SceneColW = 540f, SceneLinesH = 600f, BarH = 92f;
 
-        public bool InScene => sceneOn;
-
         void BuildScene(Transform root)
         {
             if (!sideShade) sideShade = MakeSprite("SideShade", 64, (u, v) => Mathf.SmoothStep(0f, 1f, (u + 1f) * 0.5f) * 0.82f);
 
-            sceneRoot = new GameObject("Scene", typeof(RectTransform)).GetComponent<RectTransform>();
-            sceneRoot.SetParent(root, false);
+            sceneRoot = MakeRect("Scene", root);
             Stretch(sceneRoot);
-            sceneGroup = sceneRoot.gameObject.AddComponent<CanvasGroup>();
-            sceneGroup.alpha = 0f;
+            sceneGroup = Hidden(sceneRoot);
             sceneRoot.gameObject.SetActive(false);
 
             barTop = MakeImage("BarTop", sceneRoot, Color.black).rectTransform;
@@ -44,15 +40,13 @@ namespace Civ
             srt.anchorMin = new Vector2(1f, 0f); srt.anchorMax = Vector2.one; srt.pivot = new Vector2(1f, 0.5f);
             srt.sizeDelta = new Vector2(860f, -2f * BarH); srt.anchoredPosition = Vector2.zero;
 
-            var col = new GameObject("Column", typeof(RectTransform)).GetComponent<RectTransform>();
-            col.SetParent(sceneRoot, false);
+            var col = MakeRect("Column", sceneRoot);
             Place(col, new Vector2(1f, 0.5f), new Vector2(-80f, 0f), new Vector2(SceneColW, SceneLinesH + 90f), new Vector2(1f, 0.5f));
             scenePlace = MakeText("Place", col, 24, TextAnchor.UpperLeft, new Color(1f, 0.82f, 0.55f));
             Place(scenePlace.rectTransform, new Vector2(0f, 1f), Vector2.zero, new Vector2(SceneColW, 34), new Vector2(0f, 1f));
             var rule = MakeImage("Rule", col, new Color(0.83f, 0.7f, 0.5f, 0.9f));
             Place(rule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, -44f), new Vector2(56f, 3f), new Vector2(0f, 1f));
-            sceneLines = new GameObject("Lines", typeof(RectTransform)).GetComponent<RectTransform>();
-            sceneLines.SetParent(col, false);
+            sceneLines = MakeRect("Lines", col);
             Place(sceneLines, new Vector2(0f, 1f), new Vector2(0f, -76f), new Vector2(SceneColW, SceneLinesH), new Vector2(0f, 1f));
         }
 
@@ -90,8 +84,7 @@ namespace Civ
             var rt = line.rectTransform;
             Place(rt, new Vector2(0f, 1f), Vector2.zero, new Vector2(SceneColW, 40f), new Vector2(0f, 1f));
             rt.sizeDelta = new Vector2(SceneColW, line.preferredHeight);
-            var g = line.gameObject.AddComponent<CanvasGroup>();
-            g.alpha = 0f;
+            var g = Hidden(line);
             sceneTexts.Add((line, g));
 
             // stack from the top; the oldest lines go once the column is full

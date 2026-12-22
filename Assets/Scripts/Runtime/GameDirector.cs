@@ -1,19 +1,13 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 namespace Civ
 {
     /// <summary>Opening/ending sequences and the sunset → night lighting progression.</summary>
-    public class GameDirector : MonoBehaviour
+    public class GameDirector : EpisodeDirector
     {
-        public Light sun;
-        public PlayerController player;
-        public Interactor interactor;
         public Warmth warmth;
-        public ThirdPersonCamera cam;
-        public HUD hud;
         public QuestManager quest;
         public FirePit firePit;
         public ProceduralAudio sound;
@@ -24,27 +18,15 @@ namespace Civ
 
         float dusk, night, orbitAngle;
         bool duskRunning, ended, canRestart, saidCold;
-        Material sky;
         float skyExposure0 = 1.2f;
 
         void Start()
         {
-            if (RenderSettings.skybox)
-            {
-                sky = new Material(RenderSettings.skybox);
-                RenderSettings.skybox = sky;
-                if (sky.HasProperty("_Exposure")) skyExposure0 = sky.GetFloat("_Exposure");
-            }
+            CopySky();
+            if (sky && sky.HasProperty("_Exposure")) skyExposure0 = sky.GetFloat("_Exposure");
             if (interactor && interactor.Inventory) interactor.Inventory.HasBag = true; // EP.1 picks up where EP.0 ended: the bag is already on his back
             ApplyLighting();
             StartCoroutine(Intro());
-        }
-
-        void SetInputs(bool on)
-        {
-            player.InputEnabled = on;
-            interactor.InputEnabled = on;
-            cam.InputEnabled = on;
         }
 
         IEnumerator Intro()
@@ -56,7 +38,7 @@ namespace Civ
             // picks up right where EP.0 ends (out of the mart at dusk), so no recap and no control hints again
             StartCoroutine(hud.FadeTo(0f, 3f));
             yield return new WaitForSeconds(1.2f);
-            yield return hud.SayAndWait("<color=#e8c98a><i>고가도로 앞, 길 왼편에 바람이 덜 드는 빈터가 있다.</i></color>", 3.5f);
+            yield return hud.SayAndWait(Rich.Narrate("고가도로 앞, 길 왼편에 바람이 덜 드는 빈터가 있다."), 3.5f);
             yield return hud.SayAndWait("저기다. 땔감부터 모으자.", 3f);
             hud.BeginTranscript();
 
@@ -89,11 +71,7 @@ namespace Civ
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.01f) dir = Vector3.back;
             dir.Normalize();
-            var cc = player.GetComponent<CharacterController>();
-            cc.enabled = false;
-            player.transform.position = new Vector3(f.x, player.transform.position.y, f.z) + dir * 1.5f;
-            player.transform.rotation = Quaternion.LookRotation(-dir);
-            cc.enabled = true;
+            player.Teleport(new Vector3(f.x, player.transform.position.y, f.z) + dir * 1.5f, Quaternion.LookRotation(-dir));
             player.Sitting = true;
 
             orbitAngle = Mathf.Atan2(dir.z, dir.x) * Mathf.Rad2Deg + 70f;
@@ -131,11 +109,7 @@ namespace Civ
             }
 
             var kb = Keyboard.current;
-            if (canRestart && kb != null)
-            {
-                if (kb.rKey.wasPressedThisFrame) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-                else if (kb.escapeKey.wasPressedThisFrame) Quit();
-            }
+            if (canRestart && kb != null) RestartOrQuit(kb);
         }
 
         void UpdateOrbit()
@@ -166,14 +140,5 @@ namespace Civ
         }
 
         Color Blend(Color day, Color dusky, Color nightC) => Color.Lerp(Color.Lerp(day, dusky, dusk), nightC, night);
-
-        static void Quit()
-        {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
-        }
     }
 }

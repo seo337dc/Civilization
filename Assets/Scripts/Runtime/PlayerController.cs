@@ -110,6 +110,14 @@ namespace Civ
             return m - (transform.position.y + groundOffset);
         }
 
+        /// <summary>Puts him somewhere at once (the controller would undo a move while it is on).</summary>
+        public void Teleport(Vector3 pos, Quaternion rot)
+        {
+            cc.enabled = false;
+            transform.SetPositionAndRotation(pos, rot);
+            cc.enabled = true;
+        }
+
         // ================================================================== movement
 
         void Update()
@@ -120,10 +128,10 @@ namespace Civ
             bool run = false, jumpPressed = false;
             if (InputEnabled && !UIState.Modal && !Sitting && GetUp < 0f && kb != null)
             {
-                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) input.y += 1;
-                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) input.y -= 1;
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) input.x += 1;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) input.x -= 1;
+                if (Arrows.Up) input.y += 1;
+                if (Arrows.Down) input.y -= 1;
+                if (Arrows.Right) input.x += 1;
+                if (Arrows.Left) input.x -= 1;
                 run = kb.leftShiftKey.isPressed;
                 jumpPressed = kb.spaceKey.wasPressedThisFrame;
             }

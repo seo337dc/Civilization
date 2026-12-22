@@ -27,7 +27,7 @@ namespace Civ
         readonly Queue<string> queue = new();
         readonly HashSet<string> seen = new();
         RenderTexture rt;
-        bool running, dragging;
+        bool running;
         float yaw, pitch, spin;
 
         void Awake() => Instance = this;
@@ -72,14 +72,6 @@ namespace Civ
             queue.Enqueue(id);
             Busy = true;
             if (!running) StartCoroutine(Run());
-        }
-
-        /// <summary>Show an item that does not go into the bag (the bag itself) and wait until the card is closed.</summary>
-        public static IEnumerator Present(string id)
-        {
-            if (!Instance) yield break;
-            Instance.Enqueue(id);
-            yield return WaitIdle();
         }
 
         public static IEnumerator WaitIdle()
@@ -133,7 +125,7 @@ namespace Civ
         IEnumerator Run()
         {
             running = true;
-            UIState.Modal = true;
+            UIState.SetModal(true);
             if (!rt)
             {
                 rt = new RenderTexture(1500, 800, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = "ItemShowcaseRT" };
@@ -146,7 +138,7 @@ namespace Civ
                 var item = pivot.Find(id);
                 if (!item) continue;
                 item.gameObject.SetActive(true);
-                Frame(item);
+                Frame(stageCam, pivot, item);
                 yaw = -25f; pitch = 0f; spin = 0f;
                 pivot.localRotation = Quaternion.Euler(0f, yaw, 0f);
                 var picture = Journal.Capture(stageCam);
@@ -177,8 +169,7 @@ namespace Civ
                 else Record(id, picture);
             }
             stageCam.enabled = false;
-            UIState.Modal = false;
-            UIState.ClosedFrame = Time.frameCount;
+            UIState.SetModal(false);
             running = false;
             Busy = false;
         }
@@ -209,20 +200,20 @@ namespace Civ
         }
 
         /// <summary>Points the stage camera so the whole model fits, with some air around it.</summary>
-        void Frame(Transform item)
+        public static void Frame(Camera cam, Transform pivot, Transform item)
         {
             var rs = item.GetComponentsInChildren<Renderer>();
             if (rs.Length == 0) return;
             var b = rs[0].bounds;
             foreach (var r in rs) b.Encapsulate(r.bounds);
             float radius = Mathf.Max(0.05f, b.extents.magnitude);
-            float halfFov = stageCam.fieldOfView * 0.5f * Mathf.Deg2Rad;
+            float halfFov = cam.fieldOfView * 0.5f * Mathf.Deg2Rad;
             float dist = radius / Mathf.Sin(halfFov) * 0.92f;
-            stageCam.nearClipPlane = Mathf.Max(0.01f, dist - radius * 2f);
-            stageCam.farClipPlane = dist + radius * 3f;
+            cam.nearClipPlane = Mathf.Max(0.01f, dist - radius * 2f);
+            cam.farClipPlane = dist + radius * 3f;
             var c = pivot.position;
-            stageCam.transform.position = c + new Vector3(0f, radius * 0.25f, -dist);
-            stageCam.transform.LookAt(c);
+            cam.transform.position = c + new Vector3(0f, radius * 0.25f, -dist);
+            cam.transform.LookAt(c);
         }
 
         void Update()
@@ -230,15 +221,8 @@ namespace Civ
             if (!running || !pivot) return;
             float dt = Time.unscaledDeltaTime;
             var mouse = Mouse.current;
-            var kb = Keyboard.current;
-            float input = 0f;
-            if (kb != null)
-            {
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) input += 1f;
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) input -= 1f;
-            }
-            dragging = mouse != null && mouse.leftButton.isPressed;
-            if (dragging)
+            float input = (Arrows.Left ? 1f : 0f) - (Arrows.Right ? 1f : 0f);
+            if (mouse != null && mouse.leftButton.isPressed)
             {
                 var d = mouse.delta.ReadValue();
                 yaw -= d.x * 0.35f;

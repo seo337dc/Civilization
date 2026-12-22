@@ -1,8 +1,6 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Civ;
-using UnityEditor;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace CivEditor
 {
@@ -14,7 +12,7 @@ namespace CivEditor
         const float MartHoleHalf = 1.4f;
 
         static Material mSignText;
-        static Material mTile, mSignRed, mShowDark, mSack, mPlasticA, mPlasticB;
+        static Material mSignRed, mShowDark, mSack, mPlasticA, mPlasticB;
 
         public class MartRefs
         {
@@ -28,7 +26,6 @@ namespace CivEditor
         static MartRefs BuildMart(Transform env)
         {
             var refs = new MartRefs();
-            mTile = Mat("MartTile", new Color(0.4f, 0.39f, 0.36f), 0.18f);
             mSignRed = Mat("MartSign", new Color(0.42f, 0.14f, 0.11f), 0.1f);
             mShowDark = Mat("ShowcaseDark", new Color(0.07f, 0.07f, 0.075f), 0.4f);
             mSack = Mat("RotSack", new Color(0.3f, 0.28f, 0.25f), 0.02f);
@@ -123,17 +120,8 @@ namespace CivEditor
                 foreach (float dx in new[] { -1f, 1f })
                     Box("Chain", s, new Vector3(dx, 0.62f, 0f), new Vector3(0.01f, 0.84f, 0.01f), mMetalDark, null, false);
                 foreach (float face in new[] { -1f, 1f })
-                {
-                    var tg = new GameObject("AisleText");
-                    tg.transform.SetParent(s, false);
-                    tg.transform.localPosition = new Vector3(0f, 0f, face * 0.025f);
-                    tg.transform.localRotation = Quaternion.Euler(0f, face > 0f ? 180f : 0f, 0f);
-                    var awt = tg.AddComponent<WorldText>();
-                    awt.text = text;
-                    awt.characterSize = 0.034f;
-                    awt.color = new Color(0.25f, 0.2f, 0.16f);
-                    awt.material = mSignText;
-                }
+                    Lettering("AisleText", s, new Vector3(0f, 0f, face * 0.025f), Quaternion.Euler(0f, face > 0f ? 180f : 0f, 0f), text, 0.034f,
+                        new Color(0.25f, 0.2f, 0.16f), mSignText);
             }
 
             // ivy creeping in along the walls
@@ -165,9 +153,7 @@ namespace CivEditor
                 Box("CheckoutTop", g, new Vector3(15.3f, 1.02f, z), new Vector3(3.05f, 0.04f, 0.85f), mMetal, null, false);
                 Box("Register", g, new Vector3(14.3f, 1.2f, z), new Vector3(0.45f, 0.32f, 0.4f), mMetalDark, new Vector3(0f, R(-15f, 15f), 0f), false);
             }
-            var drawerRoot = new GameObject("Drawer");
-            drawerRoot.transform.SetParent(g, false);
-            drawerRoot.transform.position = new Vector3(14.3f, 0f, 113.2f);
+            var drawerRoot = Node("Drawer", g, new Vector3(14.3f, 0f, 113.2f)).gameObject;
             var drawerOpen = Box("DrawerOpen", drawerRoot.transform, new Vector3(0f, 0.85f, 0.3f), new Vector3(0.42f, 0.12f, 0.45f), mMetal, null, false);
             AddStory(drawerRoot, "drawer", "서랍 열기", 2.2f, 0f, new Vector3(0f, 1.6f, 0f), null, new[] { drawerOpen }).label = "계산대";
 
@@ -201,9 +187,7 @@ namespace CivEditor
                 Box("Stain", g, new Vector3(32.56f, R(0.4f, 1.6f), z + R(0.4f, 2f)), new Vector3(0.01f, R(0.2f, 0.5f), R(0.3f, 0.8f)), mBark, null, false);
                 Box("Tray", g, new Vector3(32.45f, 0.64f, z + R(0.5f, 2f)), new Vector3(0.25f, 0.03f, 0.35f), mPlasticB, new Vector3(R(-10f, 10f), R(0f, 40f), R(-10f, 10f)), false);
             }
-            var showRoot = new GameObject("Showcase_POI");
-            showRoot.transform.SetParent(g, false);
-            showRoot.transform.position = new Vector3(31.6f, 0f, 107f);
+            var showRoot = Node("Showcase_POI", g, new Vector3(31.6f, 0f, 107f)).gameObject;
             AddStory(showRoot, "showcase", "살펴보기", 2.6f, 0f, new Vector3(0.3f, 1.9f, 0f), null, null).label = "냉장 쇼케이스";
 
             // ---------------------------------------------------------- snack aisle: one bag left hanging
@@ -220,23 +204,17 @@ namespace CivEditor
             }
             FloorDecal(g, mDecalMoss, 31f, 0.04f, 101.2f, 2.6f, 2.8f, 20f);
             FloorDecal(g, mDecalStain, 30.8f, 0.04f, 101f, 3f, 3f, 70f);
-            var grainRoot = new GameObject("Grain_POI");
-            grainRoot.transform.SetParent(g, false);
-            grainRoot.transform.position = new Vector3(30.6f, 0f, 101.4f);
+            var grainRoot = Node("Grain_POI", g, new Vector3(30.6f, 0f, 101.4f)).gameObject;
             AddStory(grainRoot, "grain", "살펴보기", 2.6f, 0f, new Vector3(0f, 1.2f, 0f), null, null).label = "곡물 코너";
 
             // ---------------------------------------------------------- cans in the gap under the fallen shelf
-            var cansRoot = new GameObject("Cans_POI");
-            cansRoot.transform.SetParent(g, false);
-            cansRoot.transform.position = new Vector3(24.4f, 0f, 108.4f);
+            var cansRoot = Node("Cans_POI", g, new Vector3(24.4f, 0f, 108.4f)).gameObject;
             var canA = Cyl("CanA", cansRoot.transform, new Vector3(0.9f, 0.1f, 0.35f), new Vector3(0.1f, 0.06f, 0.1f), mRust, new Vector3(90f, 30f, 0f), false);
             var canB = Cyl("CanB", cansRoot.transform, new Vector3(1.1f, 0.07f, 0.55f), new Vector3(0.1f, 0.06f, 0.1f), mMetal, null, false);
             AddStory(cansRoot, "cans", "틈으로 손 뻗기", 2.4f, 1.2f, new Vector3(0.9f, 0.55f, 0.4f), new[] { canA, canB }, null).label = "쓰러진 선반";
 
             // ---------------------------------------------------------- seasoning cabinet with the salt jar
-            var saltRoot = new GameObject("Salt_POI");
-            saltRoot.transform.SetParent(g, false);
-            saltRoot.transform.position = new Vector3(29.9f, 0f, 104.2f);
+            var saltRoot = Node("Salt_POI", g, new Vector3(29.9f, 0f, 104.2f)).gameObject;
             var st = saltRoot.transform;
             Box("Cabinet", st, new Vector3(0f, 0.45f, -0.25f), new Vector3(0.8f, 0.9f, 0.5f), mBark);
             var doorClosed = Box("CabinetDoor", st, new Vector3(0f, 0.45f, 0.015f), new Vector3(0.72f, 0.78f, 0.03f), mFrameWood, new Vector3(0f, 0f, 2f), false);
@@ -252,64 +230,31 @@ namespace CivEditor
             for (int i = 0; i < 14; i++)
                 Box("Junk", g, new Vector3(R(19f, 23f), 0.06f, R(118.6f, 121.3f)), new Vector3(R(0.05f, 0.3f), R(0.02f, 0.08f), R(0.05f, 0.3f)),
                     Chance(0.5f) ? mPlasticA : (Chance(0.5f) ? mPlasticB : mRust), new Vector3(0f, R(0f, 360f), 0f), false);
-            var knifeRoot = new GameObject("Knife_POI");
-            knifeRoot.transform.SetParent(g, false);
-            knifeRoot.transform.position = new Vector3(21.4f, 0f, 119.4f);
+            var knifeRoot = Node("Knife_POI", g, new Vector3(21.4f, 0f, 119.4f)).gameObject;
             var pack = KnifePack(knifeRoot.transform);
             AddStory(knifeRoot, "knife", "꺼내기", 2.2f, 0.8f, new Vector3(0f, 0.9f, 0f), new[] { pack }, null).label = "주방칼";
 
             // ---------------------------------------------------------- storage door (back right)
             Box("StorageDoor", g, new Vector3(MX1 - 0.32f, 1.15f, 119.6f), new Vector3(0.06f, 2.3f, 1.3f), mRust, null, false);
-            var stoText = new GameObject("StorageText");
-            stoText.transform.SetParent(g, false);
-            stoText.transform.position = new Vector3(MX1 - 0.36f, 2.55f, 119.6f);
-            stoText.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
-            var swt = stoText.AddComponent<WorldText>();
-            swt.text = "창고";
-            swt.characterSize = 0.035f;
-            swt.color = new Color(0.7f, 0.68f, 0.6f);
-            swt.material = mSignText;
-            var stoRoot = new GameObject("Storage_POI");
-            stoRoot.transform.SetParent(g, false);
-            stoRoot.transform.position = new Vector3(32.9f, 0f, 119.6f);
+            Lettering("StorageText", g, new Vector3(MX1 - 0.36f, 2.55f, 119.6f), Quaternion.Euler(0f, 90f, 0f), "창고", 0.035f, new Color(0.7f, 0.68f, 0.6f), mSignText);
+            var stoRoot = Node("Storage_POI", g, new Vector3(32.9f, 0f, 119.6f)).gameObject;
             AddStory(stoRoot, "storage", "뒤지기", 2.4f, 1.5f, new Vector3(0.4f, 1.9f, 0f), null, null).label = "창고";
 
             // ---------------------------------------------------------- light through the broken ceiling
             makeStatic = false;
             foreach (var h in MartHoles)
             {
-                var lg = new GameObject("HoleLight");
-                lg.transform.SetParent(g, false);
-                lg.transform.position = new Vector3(h.x + 0.4f, MH + 3.5f, h.y);
-                lg.transform.rotation = Quaternion.Euler(84f, 270f, 0f);
-                var l = lg.AddComponent<Light>();
-                l.type = LightType.Spot;
-                l.range = 14f;
-                l.spotAngle = 46f;
-                l.innerSpotAngle = 18f;
-                l.intensity = 9f;
-                l.color = new Color(1f, 0.93f, 0.8f);
-                l.shadows = LightShadows.Soft;
+                var l = HoleLight(g, new Vector3(h.x + 0.4f, MH + 3.5f, h.y), new Vector3(84f, 270f, 0f), new Color(1f, 0.93f, 0.8f), 14f, 46f, 18f);
                 refs.lights.Add(l);
 
                 var beam = Cyl("LightBeam", g, new Vector3(h.x + 0.15f, MH * 0.5f + 0.4f, h.y), new Vector3(2.3f, MH * 0.5f + 0.4f, 2.3f), mShaft,
                     new Vector3(0f, 0f, -4f), false);
                 NoShadow(beam);
                 refs.beams.Add(beam.GetComponent<Renderer>());
-                var dust = Particles("Dust", g, new Vector3(h.x, 0.3f, h.y), pDust, new Vector2(7f, 11f), new Vector2(0.05f, 0.18f),
-                    new Vector2(0.015f, 0.04f), 4f, 1.1f, 60, -0.002f, Grad(Color.white, 0f, 0.8f, 0f), 1f);
-                var em = dust.emission;
-                em.rateOverTime = 6f;
+                HoleDust(g, new Vector3(h.x, 0.3f, h.y), 60, 6f);
             }
-            var fillGo = new GameObject("EntranceFill");
-            fillGo.transform.SetParent(g, false);
-            fillGo.transform.position = new Vector3(13.5f, 2.6f, 107.5f);
-            var fill = fillGo.AddComponent<Light>();
-            fill.type = LightType.Point;
-            fill.range = 10f;
-            fill.intensity = 1.2f;
-            fill.color = new Color(0.7f, 0.78f, 0.9f);
-            refs.entranceGlint = Glint(null, new Vector3(MX0 - 0.4f, 2.6f, 107.5f), 0.22f);
+            AddLight("EntranceFill", g, new Vector3(13.5f, 2.6f, 107.5f), LightType.Point, new Color(0.7f, 0.78f, 0.9f), 1.2f, 10f);
+            refs.entranceGlint = Glint(null, new Vector3(MX0 - 0.4f, 2.6f, 107.5f));
             refs.entranceGlint.name = "MartGlint";
             refs.entranceGlint.AddComponent<Waypoint>().label = "대형마트";
             refs.paperCut = PaperPoi(g);
@@ -406,8 +351,7 @@ namespace CivEditor
             ex.hold = hold;
             ex.hideOnUse = hide;
             ex.showOnUse = show;
-            ex.glint = Glint(go.transform, glintPos, 0.13f);
-            go.isStatic = false;
+            ex.glint = Glint(go.transform, glintPos);
             return ex;
         }
     }

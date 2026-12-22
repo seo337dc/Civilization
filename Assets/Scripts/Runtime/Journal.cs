@@ -21,7 +21,6 @@ namespace Civ
     public static class Journal
     {
         public static readonly List<JournalEntry> Entries = new();
-        public static event Action<JournalEntry> Added;
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "Records");
         static bool cleared;
@@ -42,7 +41,6 @@ namespace Civ
             e.lines = new List<string>(lines);
             e.picture = picture;
             Save(e);
-            Added?.Invoke(e);
             return e;
         }
 

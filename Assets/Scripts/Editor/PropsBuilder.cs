@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -61,32 +60,12 @@ namespace CivEditor
             mGrassDryC = CutoutMat("GrassClumpDry", SaveTex(GrassTexture(256, 256, 4, true), "GrassClumpDry"), Color.white);
         }
 
-        /// <summary>Tileable value noise with separate lattice periods on u and v (for stretched patterns).</summary>
-        static float VNoise2(float u, float v, int px, int py, int seed)
-        {
-            float x = u * px, y = v * py;
-            int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
-            float fx = x - x0, fy = y - y0;
-            fx = fx * fx * (3f - 2f * fx);
-            fy = fy * fy * (3f - 2f * fy);
-            int Wx(int i) => ((i % px) + px) % px;
-            int Wy(int i) => ((i % py) + py) % py;
-            float a = Hash(Wx(x0), Wy(y0), seed), b = Hash(Wx(x0 + 1), Wy(y0), seed);
-            float c = Hash(Wx(x0), Wy(y0 + 1), seed), d = Hash(Wx(x0 + 1), Wy(y0 + 1), seed);
-            return Mathf.Lerp(Mathf.Lerp(a, b, fx), Mathf.Lerp(c, d, fx), fy);
-        }
-
         /// <summary>Faded paint with rust blooms, grime runs and more rust low down (v≈0 is ground level in world UVs).</summary>
         static Texture2D CarPaintTexture(int n, Color paint, int seed, float rustBias, out float[] height)
         {
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
-            var px = new Color[n * n];
-            height = new float[n * n];
             Color gray = new(0.5f, 0.49f, 0.47f);
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+            return PaintTex(NewTex(n, n), out height, (int x, int y, float u, float v, out float h) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float fade = Fbm(u, v, 4, 4, seed);
                 float field = Fbm(u, v, 6, 5, seed + 3);
                 float speck = Fbm(u, v, 32, 3, seed + 7);
@@ -102,42 +81,28 @@ namespace CivEditor
                 c = Color.Lerp(c, rustC, rust);
                 c = Color.Lerp(c, new Color(0.36f, 0.2f, 0.1f), bloom * 0.3f);
                 c.a = 1f;
-                px[y * n + x] = c;
-                height[y * n + x] = 0.65f + (1f - rust) * 0.15f + rust * (rv - 0.5f) * 0.7f + bloom * 0.06f + speck * 0.05f;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
+                h = 0.65f + (1f - rust) * 0.15f + rust * (rv - 0.5f) * 0.7f + bloom * 0.06f + speck * 0.05f;
+                return c;
+            });
         }
 
         /// <summary>Bark: meandering vertical fissures between plates, with lichen patches.</summary>
-        static Texture2D BarkTexture(int n, out float[] height)
-        {
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
-            var px = new Color[n * n];
-            height = new float[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+        static Texture2D BarkTexture(int n, out float[] height) =>
+            PaintTex(NewTex(n, n), out height, (int x, int y, float u, float v, out float h) =>
             {
-                float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
                 float warp = (VNoise2(u, v, 4, 3, 21) - 0.5f) * 0.12f;
                 float f = VNoise2(u + warp, v, 9, 2, 31);
                 float fiss = Mathf.Pow(1f - Mathf.Abs(f * 2f - 1f), 5f);
                 float f2 = VNoise2(u + warp, v, 17, 4, 33);
                 fiss = Mathf.Max(fiss, Mathf.Pow(1f - Mathf.Abs(f2 * 2f - 1f), 9f) * 0.7f);
                 float detail = Fbm(u, v, 16, 4, 35);
-                float h = Mathf.Clamp01(1f - fiss * 0.85f) * (0.8f + detail * 0.2f);
+                h = Mathf.Clamp01(1f - fiss * 0.85f) * (0.8f + detail * 0.2f);
                 Color c = Color.Lerp(new Color(0.06f, 0.05f, 0.04f), new Color(0.33f, 0.28f, 0.23f), h);
                 float lichen = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 0.7f, Fbm(u, v, 8, 4, 41))) * h;
                 c = Color.Lerp(c, new Color(0.37f, 0.4f, 0.29f), lichen * 0.75f);
                 c.a = 1f;
-                px[y * n + x] = c;
-                height[y * n + x] = h;
-            }
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
-        }
+                return c;
+            });
 
         /// <summary>A round, ragged clump of leaves with twigs; darker toward the bottom and the back layers.</summary>
         static Texture2D FoliageTexture(int n, int seed)
@@ -173,13 +138,10 @@ namespace CivEditor
                     float shade = layerShade * (0.78f + 0.3f * yy) * Rr(0.88f, 1.1f);
                     Color col = LeafShades[r.Next(1, LeafShades.Length)] * shade;
                     float len = Rr(13f, 22f) * n / 512f;
-                    DrawLeaf(px, n, n, xx * n, yy * n, len, len * Rr(0.38f, 0.55f), Rr(0f, Mathf.PI * 2f), col, false);
+                    DrawLeaf(px, n, n, xx * n, yy * n, len, len * Rr(0.38f, 0.55f), Rr(0f, Mathf.PI * 2f), col);
                 }
             }
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
-            t.SetPixels(px);
-            t.Apply(true);
-            return t;
+            return FillTex(NewDecal(n, n, 1), px);
         }
 
         /// <summary>Clump of grass blades rooted along the bottom edge (v = 0), dark at the base and lighter at the tips.</summary>
@@ -225,32 +187,7 @@ namespace CivEditor
                             px[y * w + x] = new Color(0.62f, 0.52f, 0.33f, 1f);
                 }
             }
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
-            tex.SetPixels(px);
-            tex.Apply(true);
-            return tex;
-        }
-
-        // ============================================================ mesh helpers
-
-        static void Bank(Mesh mesh)
-        {
-            if (meshBank == null) { AssetDatabase.CreateAsset(mesh, $"{Gen}/CityMeshes_{System.DateTime.Now.Ticks}.asset"); meshBank = mesh; }
-            else AssetDatabase.AddObjectToAsset(mesh, meshBank);
-        }
-
-        static GameObject MeshObj(string n, Transform p, Mesh mesh, Material m, Vector3 pos, Quaternion rot, bool shadows = true)
-        {
-            var go = new GameObject(n);
-            go.transform.SetParent(p, false);
-            go.transform.localPosition = pos;
-            go.transform.localRotation = rot;
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = m;
-            r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
-            go.isStatic = makeStatic;
-            return go;
+            return FillTex(NewDecal(w, h, 1), px);
         }
 
         /// <summary>Alpha-cut-out cards (quads) with custom normals, used for leaves and grass.</summary>

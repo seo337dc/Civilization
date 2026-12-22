@@ -13,6 +13,19 @@ namespace Civ
         /// <summary>Set once the hero picks up the backpack. The bag window (I) only opens after that.</summary>
         public bool HasBag;
 
+        /// <summary>Items already in the bag when the scene starts (carried over from the previous episode). Added silently.</summary>
+        public string[] startItems;
+
+        void Awake()
+        {
+            if (startItems == null) return;
+            foreach (var id in startItems)
+            {
+                if (!order.Contains(id)) order.Add(id);
+                counts[id] = Count(id) + 1;
+            }
+        }
+
         public int Count(string id) => counts.TryGetValue(id, out var c) ? c : 0;
         public bool Has(string id, int n) => Count(id) >= n;
 
