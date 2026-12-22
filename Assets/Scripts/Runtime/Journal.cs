@@ -68,6 +68,57 @@ namespace Civ
         [Serializable] class PageData { public string id, title, place, time, picture; public List<string> lines; }
         [Serializable] class BookData { public List<PageData> pages = new(); }
 
+        /// <summary>Reads the chosen pages back from the record saved on disk by an earlier run (pictures included) and
+        /// keeps them as this run's record, so later pages add to it instead of starting a new one. Other pages and
+        /// pictures on disk are dropped. Returns how many of the chosen pages were found.</summary>
+        public static int LoadSaved(string[] ids)
+        {
+            int found = 0;
+            try
+            {
+                var json = Path.Combine(Folder, "records.json");
+                if (!File.Exists(json)) return 0;
+                var book = JsonUtility.FromJson<BookData>(File.ReadAllText(json));
+                if (book?.pages == null) return 0;
+                var keep = new HashSet<string>();
+                foreach (var id in ids)
+                {
+                    var p = book.pages.Find(x => x.id == id);
+                    if (p == null || Has(id)) continue;
+                    var e = new JournalEntry { id = p.id, title = p.title, place = p.place, time = p.time, lines = p.lines ?? new List<string>() };
+                    var png = string.IsNullOrEmpty(p.picture) ? null : Path.Combine(Folder, p.picture);
+                    if (png != null && File.Exists(png))
+                    {
+                        var tex = new Texture2D(2, 2, TextureFormat.RGB24, false) { name = "JournalShot", wrapMode = TextureWrapMode.Clamp };
+                        if (tex.LoadImage(File.ReadAllBytes(png))) { e.picture = tex; e.pictureFile = p.picture; keep.Add(p.picture); }
+                    }
+                    Entries.Add(e);
+                    found++;
+                }
+                foreach (var f in Directory.GetFiles(Folder, "*.png"))
+                    if (!keep.Contains(Path.GetFileName(f))) File.Delete(f);
+                cleared = true;
+                WriteBook();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[Civ] journal load failed: " + ex.Message);
+            }
+            return found;
+        }
+
+        static void WriteBook()
+        {
+            var book = new BookData();
+            foreach (var e in Entries)
+                book.pages.Add(new PageData
+                {
+                    id = e.id, title = e.title, place = e.place, time = e.time, picture = e.pictureFile,
+                    lines = e.lines.ConvertAll(Plain),
+                });
+            File.WriteAllText(Path.Combine(Folder, "records.json"), JsonUtility.ToJson(book, true));
+        }
+
         static void Save(JournalEntry changed)
         {
             try
@@ -84,14 +135,7 @@ namespace Civ
                     changed.pictureFile = changed.id + ".png";
                     File.WriteAllBytes(Path.Combine(Folder, changed.pictureFile), changed.picture.EncodeToPNG());
                 }
-                var book = new BookData();
-                foreach (var e in Entries)
-                    book.pages.Add(new PageData
-                    {
-                        id = e.id, title = e.title, place = e.place, time = e.time, picture = e.pictureFile,
-                        lines = e.lines.ConvertAll(Plain),
-                    });
-                File.WriteAllText(Path.Combine(Folder, "records.json"), JsonUtility.ToJson(book, true));
+                WriteBook();
             }
             catch (Exception ex)
             {

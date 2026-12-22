@@ -2,10 +2,11 @@ using UnityEngine;
 
 namespace Civ
 {
-    /// <summary>EP.1 objective flow: gather → build the fire pit → carve the groove → rub (and fail) → rub in rhythm.</summary>
+    /// <summary>EP.1 objective flow: gather → build the fire pit → carve the groove → rub (and fail) → rub in rhythm →
+    /// move the ember into the grass and blow → thin twigs → thick sticks.</summary>
     public class QuestManager : MonoBehaviour
     {
-        public enum Step { Intro, Gather, Build, Carve, Ignite, Rhythm, Done }
+        public enum Step { Intro, Gather, Build, Carve, Ignite, Rhythm, Ember, Blow, Kindle, Feed, Done }
 
         public Inventory inventory;
         public FirePit firePit;
@@ -21,6 +22,9 @@ namespace Civ
             if (firePit) firePit.StateChanged += OnFire;
             if (firePit) firePit.FirstRubFailed += OnFirstFail;
             if (firePit && firePit.rub) firePit.rub.Cooling += OnCooling;
+            if (firePit && firePit.blow) firePit.blow.OutOfBreath += OnOutOfBreath;
+            if (firePit) firePit.FlameDying += OnFlameDying;
+            if (firePit) firePit.BurnedDown += OnBurnedDown;
         }
 
         void OnDisable()
@@ -29,6 +33,20 @@ namespace Civ
             if (firePit) firePit.StateChanged -= OnFire;
             if (firePit) firePit.FirstRubFailed -= OnFirstFail;
             if (firePit && firePit.rub) firePit.rub.Cooling -= OnCooling;
+            if (firePit && firePit.blow) firePit.blow.OutOfBreath -= OnOutOfBreath;
+            if (firePit) firePit.FlameDying -= OnFlameDying;
+            if (firePit) firePit.BurnedDown -= OnBurnedDown;
+        }
+
+        void OnOutOfBreath() => hud.Say("숨이 달린다. 들이마시고 다시.", 2.4f);
+
+        void OnFlameDying() => hud.Say("풀이 금방 타 버린다. 가지를 올려야 해.", 2.8f);
+
+        void OnBurnedDown()
+        {
+            hud.ClearQueue();
+            hud.Say(Rich.Narrate("풀이 오그라들며 불꽃이 잦아든다. 재 속에 붉은 빛만 남았다."), 3.6f);
+            hud.Say("아직 살아 있어. 다시 불자.", 2.6f);
         }
 
         void OnFirstFail()
@@ -84,6 +102,38 @@ namespace Civ
                 CurrentStep = Step.Ignite;
                 hud.Say("됐다. 이제 막대로 홈을 따라 힘껏 밀자.", 3.2f);
             }
+            else if (s == FirePit.State.Ember)
+            {
+                CurrentStep = Step.Ember;
+                hud.ClearQueue();
+                hud.Say(Rich.Narrate("검은 가루 더미 속에서 붉은 점 하나가 깜박인다."), 3.4f);
+                hud.Say("……불씨다.", 2.2f);
+                hud.Say("아직 불은 아니야. 마른 풀에 옮겨야 해.", 3.2f);
+            }
+            else if (s == FirePit.State.Nest)
+            {
+                CurrentStep = Step.Blow;
+                if (!firePit.Smouldering)
+                {
+                    hud.ClearQueue();
+                    hud.Say(Rich.Narrate("마른 풀을 헐겁게 오므려 불씨를 감싼다."), 3.2f);
+                    hud.Say("세게 불면 날아가. 길고 가늘게.", 3f);
+                }
+            }
+            else if (s == FirePit.State.Flame)
+            {
+                CurrentStep = Step.Kindle;
+                hud.ClearQueue();
+                hud.Say(Rich.Narrate("풀 틈새를 뚫고 불꽃이 확 솟는다."), 3f);
+                hud.Say("붙었다!", 1.8f);
+                hud.Say("가는 가지부터. 굵은 건 아직 일러.", 3f);
+            }
+            else if (s == FirePit.State.Kindled)
+            {
+                CurrentStep = Step.Feed;
+                hud.ClearQueue();
+                hud.Say("옮겨붙는다. 이제 굵은 걸 올리자.", 2.8f);
+            }
             else if (s == FirePit.State.Lit)
             {
                 CurrentStep = Step.Done;
@@ -113,6 +163,18 @@ namespace Civ
                     break;
                 case Step.Rhythm:
                     hud.SetObjective("요령을 바꿔 다시 비비자", "<color=#bdbdbd>[E]로 시작, A와 D를 번갈아 짧고 빠르게</color>");
+                    break;
+                case Step.Ember:
+                    hud.SetObjective("불씨를 옮기자", "<color=#bdbdbd>[E]를 길게 눌러 마른 풀로 옮기기</color>");
+                    break;
+                case Step.Blow:
+                    hud.SetObjective("불씨를 살리자", "<color=#bdbdbd>[E]로 시작, [Space]를 길게 눌러 불고 숨이 차면 놓기</color>");
+                    break;
+                case Step.Kindle:
+                    hud.SetObjective("가는 가지부터 올리자", "<color=#bdbdbd>[E]를 길게 누르기. 풀이 다 타기 전에</color>");
+                    break;
+                case Step.Feed:
+                    hud.SetObjective("굵은 가지를 올리자", "<color=#bdbdbd>[E]를 길게 누르기</color>");
                     break;
                 default:
                     hud.SetObjective(null, null);

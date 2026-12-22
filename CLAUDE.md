@@ -156,13 +156,16 @@ Start-Process $U -ArgumentList "-batchmode","-quit","-projectPath",$dst,"-execut
 | --- | --- |
 | `Core.cs` | `IInteractable`, `IMarked`, `Interactables`, `ItemIds`(이름, 설명), `UIState`, `Rich`(나레이션 색), `Arrows`(WASD와 방향키), `GameFont` |
 | `Interactor.cs` | 가장 알맞은 상호작용 대상 선택, E 입력과 길게 누르기 |
-| `Inventory.cs` | 아이템 개수, 얻은 순서, `HasBag`, `Changed` 이벤트, `startItems`(이전 에피소드에서 들고 온 물건, 카드 없이 조용히 넣음) |
+| `Inventory.cs` | 아이템 개수, 얻은 순서, `HasBag`, `Changed` 이벤트, `AddQuiet`(카드 없이 조용히 넣기) |
+| `CarryOver.cs` | EP.1 시작 때 EP.0에서 넘어오는 것을 채운다: 가방(`HasBag`), 소금과 칼, 기록 페이지. EP.1을 단독으로 시작하면 지난번 저장된 기록(records.json)에서 EP.0 페이지를 사진째 읽어 오고, 없으면 글만 있는 페이지로 채운다. 그래서 에디터에서 EP.1만 바로 플레이해도 EP.0을 마친 상태와 같다 |
 | `PlayerController.cs`, `ThirdPersonCamera.cs` | 이동, 일어나기 연출, 카메라와 커서 잠금 |
 | `HUD.cs` | 자막, 목표, 체온, 페이드, 타이틀, 공용 UI 헬퍼 |
 | `HUD.Markers.cs`, `HUD.Bag.cs`, `HUD.Card.cs`, `HUD.Sprites.cs` | 마커와 길 안내 / 가방 창 / 획득 카드 / 코드로 그린 스프라이트와 아이템 아이콘 |
 | `EpisodeDirector.cs` | 에피소드 디렉터의 부모. 플레이어, 카메라, HUD 참조, `SetInputs()`, 카메라 컷 `CutTo()`/`EndShot()`, 하늘 복사, 끝 화면 키. 새 에피소드 디렉터는 이걸 상속한다 |
 | `EP0Director.cs` | EP.0 진행(깨어남 → 가게 배낭 → 마트 → 해 질 녘 탈출). 아이템 장면은 `OpenItem()` → `CardLine()` → `CloseItem()`, `hud.SetObjective()`로 목표 |
-| `GameDirector.cs`, `QuestManager.cs`, `FirePit.cs`, `Warmth.cs` | EP.1 진행, 체온. 불 피우기 단계: 재료 모으기 → 모닥불 자리(Built) → 칼로 밑판에 홈 파기(Carved) → 길게 밀다 실패(`Learned`) → 박자 문지르기 → 불(Lit) |
+| `GameDirector.cs`, `QuestManager.cs`, `FirePit.cs`, `Warmth.cs` | EP.1 진행, 체온. 불 피우기 단계: 재료 모으기 → 모닥불 자리(Built) → 칼로 밑판에 홈 파기(Carved) → 길게 밀다 실패(`Learned`) → 박자 문지르기 → 밑판에 불씨(Ember) → 마른 풀로 옮겨 불기(Nest) → 풀에 불꽃(Flame, 그냥 두면 `flameSeconds` 뒤 사그라들어 `Smouldering` 상태로 다시 불어야 함) → 가는 가지(Kindled) → 굵은 가지(Lit). 엔딩은 불 앞에 앉은 뒤 비가 내리기 시작하며 끝난다(`GameDirector.rain`, `ProceduralAudio.rainVolume`, `FirePit.Douse`). 에피소드 제목 화면은 없다 |
+| `FireTask.cs` | 불 앞에 웅크려 앉히고 옆에서 카메라를 잡는 공통 부분(`Crouch`, `StandUp`). `FireRub`, `FireBlow`가 물려받는다 |
+| `FireBlow.cs`, `HUD.Blow.cs` | 숨 불기 미니게임. Space를 누르고 있으면 숨이 줄며 불씨가 커지고, 숨이 바닥난 채 계속 누르면 오히려 꺼져 간다. 놓으면 숨이 차오르고 불씨는 조금 식는다. AutoTest는 `FireBlow.Auto` |
 | `FireRub.cs`, `HUD.Rub.cs` | 박자 문지르기 미니게임. A, D를 번갈아 짧고 일정하게 누르면 열이 오르고, 같은 쪽 두 번, 느린 밀기, 멈춤은 열을 깎는다. Esc로 그만둔다. AutoTest는 `FireRub.Auto` |
 | `Examine.cs`, `Pickup.cs`, `BackpackPickup.cs` | 조사 지점, 줍는 아이템, 배낭 |
 | `PaperCut.cs` | EP.0 종이 자르기 미니게임 (마우스 왼쪽 누르고 아래로 끌기, 좌우로 선 맞추기). 디렉터가 카메라와 위치를 잡고 `Run()`을 기다린다 |

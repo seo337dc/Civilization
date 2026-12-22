@@ -3,15 +3,16 @@ using UnityEngine;
 
 namespace Civ
 {
-    /// <summary>Procedural wind + campfire crackle, so the prototype needs no audio assets.</summary>
+    /// <summary>Procedural wind, campfire crackle and rain, so the prototype needs no audio assets.</summary>
     [RequireComponent(typeof(AudioSource))]
     public class ProceduralAudio : MonoBehaviour
     {
         [Range(0f, 1f)] public float windVolume = 0.6f;
         [Range(0f, 1f)] public float fireVolume = 0f;
+        [Range(0f, 1f)] public float rainVolume = 0f;
 
         readonly System.Random rnd = new(7);
-        float brown, brown2, hiss, crack;
+        float brown, brown2, hiss, crack, rainLow, drop;
         double gust;
         int sampleRate = 48000;
 
@@ -28,7 +29,7 @@ namespace Civ
 
         void OnAudioFilterRead(float[] data, int channels)
         {
-            float wv = windVolume, fv = fireVolume;
+            float wv = windVolume, fv = fireVolume, rv = rainVolume;
             for (int i = 0; i < data.Length; i += channels)
             {
                 float w = (float)rnd.NextDouble() * 2f - 1f;
@@ -44,6 +45,15 @@ namespace Civ
                     if (rnd.NextDouble() < 0.00014) crack = 0.6f + (float)rnd.NextDouble() * 0.4f;
                     crack *= 0.9975f;
                     s += (brown2 * 1.6f + hiss * 0.06f + w * crack * 0.45f) * fv * 0.4f;
+                }
+
+                if (rv > 0.001f)
+                {
+                    // a bright hiss (white noise minus its low end) with single drops ticking through it
+                    rainLow += (w - rainLow) * 0.3f;
+                    if (rnd.NextDouble() < 0.0009 * rv) drop = 0.5f + (float)rnd.NextDouble() * 0.5f;
+                    drop *= 0.985f;
+                    s += ((w - rainLow) * 0.22f + w * drop * 0.3f) * rv;
                 }
 
                 for (int c = 0; c < channels; c++) data[i + c] = s;

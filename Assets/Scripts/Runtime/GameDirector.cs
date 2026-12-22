@@ -11,6 +11,9 @@ namespace Civ
         public QuestManager quest;
         public FirePit firePit;
         public ProceduralAudio sound;
+        [Tooltip("Rain over the clearing, off until the very end.")]
+        public ParticleSystem rain;
+        public float rainRate = 1400f;
 
         [Header("Timing")]
         public float duskDuration = 480f;
@@ -18,13 +21,14 @@ namespace Civ
 
         float dusk, night, orbitAngle;
         bool duskRunning, ended, canRestart, saidCold;
+        /// <summary>The ending has played out to the end screen.</summary>
+        public bool Finished => canRestart;
         float skyExposure0 = 1.2f;
 
         void Start()
         {
             CopySky();
             if (sky && sky.HasProperty("_Exposure")) skyExposure0 = sky.GetFloat("_Exposure");
-            if (interactor && interactor.Inventory) interactor.Inventory.HasBag = true; // EP.1 picks up where EP.0 ended: the bag is already on his back
             ApplyLighting();
             StartCoroutine(Intro());
         }
@@ -78,16 +82,36 @@ namespace Civ
             UpdateOrbit();
             cam.cinematic = true;
 
-            yield return hud.SayAndWait("불이 붙었다.", 3f);
+            yield return hud.SayAndWait("됐다. 이제 제대로 탄다.", 3f);
             yield return hud.SayAndWait("…따뜻하다.", 3f);
             yield return hud.SayAndWait("맨 처음 불을 피운 사람도 이렇게 손이 떨렸을까.", 4.5f);
             yield return hud.SayAndWait("꺼뜨리지 말자. 여기서 다시 시작하는 거야.", 3.5f);
-            yield return new WaitForSeconds(2f);
-            yield return hud.FadeTo(1f, 3f);
-            yield return hud.ShowTitle("EP.1", "첫 번째 불", 2f);
+            yield return new WaitForSeconds(1.5f);
+
+            // and then the first drop: the fire is made, now it has to be kept
+            yield return hud.SayAndWait(Rich.Narrate("손등에 차가운 게 톡 떨어진다."), 3f);
+            StartCoroutine(RainIn(7f));
+            yield return hud.SayAndWait("……비?", 2.4f);
             yield return new WaitForSeconds(2.5f);
-            yield return hud.ShowFooter("다음 이야기 · EP.2\n\n<size=22><color=#9a9a9a>R  다시 하기        Esc  종료</color></size>");
+            yield return hud.SayAndWait(Rich.Narrate("빗줄기가 굵어진다. 불꽃이 쉭쉭 소리를 내며 움츠러든다."), 4f);
+            yield return hud.SayAndWait("안 돼. 이건 못 꺼뜨려.", 3f);
+            yield return new WaitForSeconds(1f);
+            yield return hud.FadeTo(1f, 2.5f);
+            yield return hud.ShowFooter("<size=22><color=#9a9a9a>R  다시 하기        Esc  종료</color></size>");
             canRestart = true;
+        }
+
+        IEnumerator RainIn(float seconds)
+        {
+            if (rain) rain.Play();
+            for (float t = 0f; t < 1f; t += Time.deltaTime / seconds)
+            {
+                float k = t * t;
+                if (rain) { var e = rain.emission; e.rateOverTime = rainRate * k; }
+                if (sound) { sound.rainVolume = k * 0.8f; sound.windVolume = Mathf.Lerp(0.6f, 0.8f, k); }
+                firePit.Douse(k);
+                yield return null;
+            }
         }
 
         void Update()

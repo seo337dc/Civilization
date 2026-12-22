@@ -89,6 +89,7 @@ namespace Civ
             BuildScene(root);
             BuildJournal(root);
             BuildRub(root);
+            BuildBlow(root);
 
             // fade overlay + title card on top
             fade = MakeImage("Fade", root, Color.black);
@@ -257,6 +258,7 @@ namespace Civ
             var kb = Keyboard.current;
             if (kb == null || !kb.spaceKey.wasPressedThisFrame) return false;
             int f = Time.frameCount;
+            if (blowGroup && blowGroup.alpha > 0f) return false;   // Space is the breath while blowing on the ember
             return !UIState.Modal && f > cardClosedFrame + 1 && f > UIState.ClosedFrame + 1;
         }
 

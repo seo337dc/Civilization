@@ -80,6 +80,9 @@ namespace Civ
             if (fire.CurrentState != FirePit.State.Built) { Fail("fire pit not built"); yield break; }
 
             if (!interactor.Inventory.Has(ItemIds.Knife, 1)) { Fail("knife not carried over from EP.0"); yield break; }
+            if (!interactor.Inventory.HasBag || !interactor.Inventory.Has(ItemIds.Salt, 1)) { Fail("bag/salt not carried over from EP.0"); yield break; }
+            foreach (var id in CarryOver.Pages)
+                if (!Journal.Has("item_" + id)) { Fail("EP.0 record page missing: " + id); yield break; }
             if (quest.CurrentStep != QuestManager.Step.Carve) { Fail("expected Carve step"); yield break; }
             for (float h = 0f; h < 0.6f; h += 0.05f) { fire.SetHoldProgress(h); yield return null; }
             yield return Snap("3b_carving");
@@ -103,16 +106,53 @@ namespace Civ
             yield return WaitFor(() => fire.rub.Heat > 60f, 30f, "rub heat");
             if (failed) yield break;
             yield return Snap("3d_rubbing");
-            yield return WaitFor(() => fire.CurrentState == FirePit.State.Lit, 30f, "rub to fire");
+            yield return WaitFor(() => fire.CurrentState == FirePit.State.Ember, 30f, "rub to ember");
             if (failed) yield break;
+            if (quest.CurrentStep != QuestManager.Step.Ember || fire.rub.Running) { Fail("expected the ember step, standing"); yield break; }
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Snap("3e_ember");
+
+            // move the ember into the grass: blowing starts by itself
+            FireBlow.Auto = true;
+            fire.Interact(interactor);
+            yield return null;
+            if (fire.CurrentState != FirePit.State.Nest || !fire.blow || !fire.blow.Running) { Fail("blowing did not start"); yield break; }
+            yield return WaitFor(() => fire.blow.Glow > 55f, 30f, "blow glow");
+            if (failed) yield break;
+            yield return Snap("3f_blowing");
+            yield return WaitFor(() => fire.CurrentState == FirePit.State.Flame, 30f, "blow to flame");
+            if (failed) yield break;
+            if (quest.CurrentStep != QuestManager.Step.Kindle) { Fail("expected the kindle step"); yield break; }
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Snap("3g_flame");
+
+            // left alone the grass burns down to a glow, and has to be blown on again
+            yield return WaitFor(() => fire.CurrentState == FirePit.State.Nest, 30f, "grass burning down");
+            if (failed) yield break;
+            if (!fire.Smouldering || quest.CurrentStep != QuestManager.Step.Blow) { Fail("expected to blow again after burning down"); yield break; }
+            fire.Interact(interactor);
+            yield return null;
+            if (!fire.blow.Running) { Fail("second blowing did not start"); yield break; }
+            yield return WaitFor(() => fire.CurrentState == FirePit.State.Flame, 30f, "second blow to flame");
+            if (failed) yield break;
+
+            fire.Interact(interactor);
+            yield return null;
+            if (fire.CurrentState != FirePit.State.Kindled || quest.CurrentStep != QuestManager.Step.Feed) { Fail("twigs not laid"); yield break; }
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Snap("3h_kindled");
+            fire.Interact(interactor);
             yield return null;
             if (fire.CurrentState != FirePit.State.Lit || quest.CurrentStep != QuestManager.Step.Done) { Fail("fire not lit"); yield break; }
             if (!FirePit.IsWarmAt(interactor.transform.position)) { Fail("player not warm near fire"); yield break; }
 
             yield return new WaitForSecondsRealtime(3f);
             yield return Snap("4_fire");
-            yield return new WaitForSecondsRealtime(9f); // let the ending sequence run (4x speed)
-            yield return Snap("5_title");
+            yield return new WaitForSecondsRealtime(3.6f); // the ending runs at 4x speed: rain starts here
+            yield return Snap("5_rain");
+            yield return WaitFor(() => quest.director && quest.director.Finished, 90f, "ending");
+            if (failed) yield break;
+            yield return Snap("6_end");
             Debug.Log("[AUTOTEST] PASS");
             Application.Quit(0);
         }

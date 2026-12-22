@@ -25,7 +25,7 @@ namespace CivEditor
         static Material mDirt, mMoss, mMossDark, mGrass, mGrassDry, mVine,
             mRust, mMetal, mMetalDark, mBark, mBlack, mCanvas, mStrap, mStone, mStick, mFar, mAsh, mLens;
         static Material[] mConcrete;
-        static Material pFire, pSmoke, pEmber;
+        static Material pFire, pSmoke, pEmber, pRain, mEmberGlow;
 
         // ============================================================ entry points
 
@@ -137,6 +137,8 @@ namespace CivEditor
             pFire = ParticleMat("FireParticle", soft, new Color(1f, 0.55f, 0.2f, 1f), true);
             pEmber = ParticleMat("EmberParticle", soft, new Color(1f, 0.5f, 0.15f, 1f), true);
             pSmoke = ParticleMat("SmokeParticle", soft, new Color(0.32f, 0.3f, 0.29f, 0.55f), false);
+            pRain = ParticleMat("RainParticle", soft, new Color(0.72f, 0.78f, 0.88f, 0.4f), false);
+            mEmberGlow = UnlitMat("EmberGlow", new Color(1f, 0.38f, 0.08f));
         }
 
         // ============================================================ fire pit
@@ -179,6 +181,28 @@ namespace CivEditor
             var axis = Quaternion.Euler(0f, 0f, -58f) * Vector3.up;
             Cyl("PloughStick", plough, axis * 0.33f, new Vector3(0.035f, 0.33f, 0.035f), mBark, new Vector3(0f, 0f, -58f), false);
 
+            // the rubbing leaves a little heap of black dust at the end of the groove, and in it the ember
+            var ember = Node("Ember", board, new Vector3(0.2f, 0.03f, 0f));
+            Sphere("Dust", ember, Vector3.zero, new Vector3(0.07f, 0.025f, 0.06f), mBlack, null, false);
+            Sphere("Glow", ember, new Vector3(0f, 0.01f, 0f), new Vector3(0.022f, 0.016f, 0.022f), mEmberGlow, null, false);
+            AddLight("EmberLight", ember, new Vector3(0f, 0.08f, 0f), LightType.Point, new Color(1f, 0.4f, 0.12f), 0.35f, 0.8f);
+
+            // the fist of dry grass the ember is tipped into, between the board and the ring
+            var nest = Node("Nest", built, new Vector3(0.88f, 0.02f, -0.32f));
+            nest.localScale = Vector3.one * 0.6f;   // a fistful, not a clump
+            GrassTuft(nest, Vector3.zero, mGrassDry, 3);
+            var nestGlow = Sphere("NestGlow", nest, new Vector3(0f, 0.06f, 0f), Vector3.one * 0.03f, mEmberGlow, null, false).transform;
+            var nestLight = AddLight("NestLight", nest, new Vector3(0f, 0.25f, 0f), LightType.Point, new Color(1f, 0.45f, 0.15f), 0f, 1.6f);
+
+            // thin twigs laid across the burning grass, inside the teepee
+            var kindling = Node("Kindling", t, Vector3.zero);
+            for (int i = 0; i < 5; i++)
+            {
+                float a = i / 5f * 180f + R(-12f, 12f);
+                Cyl("Twig", kindling, new Vector3(0f, 0.06f + i * 0.012f, 0f), new Vector3(0.018f, 0.2f, 0.018f), mStick,
+                    new Vector3(0f, a, 90f + R(-8f, 8f)), false);
+            }
+
             var smoke = Particles("Smoke", t, new Vector3(0f, 0.35f, 0f), pSmoke,
                 new Vector2(3f, 5f), new Vector2(0.45f, 0.9f), new Vector2(0.4f, 0.9f), 12f, 0.25f, 300, -0.02f,
                 Grad(new Color(0.4f, 0.38f, 0.36f), 0.0f, 0.5f, 0f), 2.8f);
@@ -201,6 +225,12 @@ namespace CivEditor
             var rub = root.AddComponent<FireRub>();
             rub.ploughPivot = pivot;
             fp.rub = rub;
+            fp.blow = root.AddComponent<FireBlow>();
+            fp.ember = ember.gameObject;
+            fp.nest = nest.gameObject;
+            fp.nestGlow = nestGlow;
+            fp.nestLight = nestLight;
+            fp.kindling = kindling.gameObject;
             fp.smoke = smoke;
             fp.fire = fire;
             fp.embers = embers;
@@ -274,6 +304,42 @@ namespace CivEditor
 
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return ps;
+        }
+
+        /// <summary>Rain over the clearing for the last scene: thin streaks falling from a wide box overhead, off until then.</summary>
+        static ParticleSystem BuildRain(Vector3 center)
+        {
+            var go = new GameObject("Rain");
+            go.transform.position = center + Vector3.up * 11f;
+            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);   // the box emits along +Z, which now points down
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            var main = ps.main;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.startLifetime = 1.1f;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(10f, 13f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.018f, 0.03f);
+            main.startColor = Color.white;
+            main.maxParticles = 4000;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            var em = ps.emission;
+            em.rateOverTime = 0f;
+
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Box;
+            sh.scale = new Vector3(26f, 26f, 0.1f);
+
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = 0.05f;
+            r.lengthScale = 1f;
+            r.sharedMaterial = pRain;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
             return ps;
@@ -402,7 +468,7 @@ namespace CivEditor
 
             var quest = sys.AddComponent<QuestManager>();
             quest.inventory = player.GetComponent<Inventory>();
-            quest.inventory.startItems = new[] { ItemIds.Salt, ItemIds.Knife };   // carried over from EP.0
+            sys.AddComponent<CarryOver>().inventory = quest.inventory;   // the bag, the salt, the knife and the record from EP.0
             quest.firePit = fire;
             quest.hud = hud;
 
@@ -416,6 +482,7 @@ namespace CivEditor
             dir.quest = quest;
             dir.firePit = fire;
             dir.sound = sound;
+            dir.rain = BuildRain(fire.transform.position);
             quest.director = dir;
             BuildItemStage(sys, player, hud);
         }
