@@ -2,11 +2,11 @@ using UnityEngine;
 
 namespace Civ
 {
-    /// <summary>EP.1 objective flow: gather → build the fire pit → carve the groove → rub (and fail) → rub in rhythm →
+    /// <summary>EP.1 objective flow: find a place out of the wind → gather → build the fire pit → carve the groove → rub (and fail) → rub in rhythm →
     /// move the ember into the grass and blow → thin twigs → thick sticks.</summary>
     public class QuestManager : MonoBehaviour
     {
-        public enum Step { Intro, Gather, Build, Carve, Ignite, Rhythm, Ember, Blow, Kindle, Feed, Done }
+        public enum Step { Intro, Shelter, Gather, Build, Carve, Ignite, Rhythm, Ember, Blow, Kindle, Feed, Done }
 
         public Inventory inventory;
         public FirePit firePit;
@@ -67,24 +67,62 @@ namespace Civ
             hud.Say("식는다. 멈추면 안 돼.", 2.4f);
         }
 
+        /// <summary>Step 1: look around for a place out of the wind. Every candidate gets a "?" marker.</summary>
+        public void BeginShelter()
+        {
+            CurrentStep = Step.Shelter;
+            foreach (var s in ShelterSpot.All) s.ShowWaypoint(true);
+            Refresh();
+        }
+
+        void Update()
+        {
+            if (CurrentStep != Step.Shelter || !inventory) return;
+            Vector3 p = inventory.transform.position;
+            foreach (var s in ShelterSpot.All)
+            {
+                if (s.Visited || !s.Contains(p)) continue;
+                s.Visited = true;
+                s.ShowWaypoint(false);
+                hud.ClearQueue();
+                foreach (var l in s.lines) hud.Say(l.StartsWith(">") ? Rich.Narrate(l.Substring(1)) : l, 3.2f);
+                if (s.correct) { FoundShelter(s); return; }
+                Refresh();
+            }
+        }
+
+        void FoundShelter(ShelterSpot spot)
+        {
+            foreach (var s in ShelterSpot.All) s.ShowWaypoint(false);
+            if (spot.waypoint) spot.waypoint.label = "빈터";
+            hud.Say("땔감부터 모으자. 오는 길에 마른 게 꽤 있었어.", 3.2f);
+            BeginGather();
+        }
+
         public void BeginGather()
         {
             CurrentStep = Step.Gather;
+            CheckMaterials();
             Refresh();
+        }
+
+        /// <summary>Things may have been picked up already on the way, while looking for shelter.</summary>
+        void CheckMaterials()
+        {
+            if (CurrentStep != Step.Gather || !firePit.HasMaterials(inventory)) return;
+            CurrentStep = Step.Build;
+            hud.Say("이 정도면 됐다. 벽 뒤 빈터로 돌아가자.");
+            foreach (var s in ShelterSpot.All) if (s.correct) s.ShowWaypoint(true);
         }
 
         void OnInventory(string id, int count)
         {
-            if (CurrentStep == Step.Gather)
+            if (CurrentStep == Step.Gather || CurrentStep == Step.Shelter)
             {
                 if (id == ItemIds.Stick && !saidStick) { saidStick = true; ItemShowcase.SayInCard(id, "바싹 말랐네. 잘 타겠다."); }
                 if (id == ItemIds.Grass && !saidGrass) { saidGrass = true; ItemShowcase.SayInCard(id, "바스락거린다. 금방 붙겠어."); }
                 if (id == ItemIds.Stone && !saidStone) { saidStone = true; ItemShowcase.SayInCard(id, "둥글고 묵직하다. 손에 꽉 차네."); }
-                if (firePit.HasMaterials(inventory))
-                {
-                    CurrentStep = Step.Build;
-                    hud.Say("이 정도면 됐다. 왼쪽 빈터로 가자.");
-                }
+                CheckMaterials();
             }
             Refresh();
         }
@@ -93,6 +131,7 @@ namespace Civ
         {
             if (s == FirePit.State.Built)
             {
+                foreach (var sp in ShelterSpot.All) sp.ShowWaypoint(false);
                 CurrentStep = Step.Carve;
                 hud.Say("자리는 됐다.", 2.2f);
                 hud.Say("넓적한 판에 홈부터 내자. 막대가 안 미끄러지게.", 3.4f);
@@ -146,6 +185,9 @@ namespace Civ
         {
             switch (CurrentStep)
             {
+                case Step.Shelter:
+                    hud.SetObjective("바람 피할 곳을 찾자", ShelterBody());
+                    break;
                 case Step.Gather:
                     hud.SetObjective("불을 피울 재료를 모으자",
                         Line(ItemIds.Stick, firePit.needSticks) + "\n" +
@@ -153,7 +195,7 @@ namespace Civ
                         Line(ItemIds.Stone, firePit.needStones));
                     break;
                 case Step.Build:
-                    hud.SetObjective("빈터에 모닥불 자리를 만들자", "<color=#bdbdbd>고가도로 앞, 길 왼편 빈터</color>");
+                    hud.SetObjective("빈터에 모닥불 자리를 만들자", "<color=#bdbdbd>무너진 벽 뒤, 길 왼편 빈터</color>");
                     break;
                 case Step.Carve:
                     hud.SetObjective("밑판에 홈을 파자", "<color=#bdbdbd>[E]를 길게 눌러 칼로 홈 파기</color>");
@@ -180,6 +222,14 @@ namespace Civ
                     hud.SetObjective(null, null);
                     break;
             }
+        }
+
+        static string ShelterBody()
+        {
+            string body = "<color=#bdbdbd>바람이 덜 들고 바닥이 마른 곳</color>";
+            foreach (var s in ShelterSpot.All)
+                if (s.Visited && !s.correct) body += "\n<color=#8a8a8a>× " + s.note + "</color>";
+            return body;
         }
 
         string Line(string id, int need)

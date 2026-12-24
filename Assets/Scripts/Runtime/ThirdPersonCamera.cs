@@ -13,6 +13,8 @@ namespace Civ
         public LayerMask collisionMask = ~(1 << 2);
 
         [Header("Cinematic override")]
+        [Tooltip("0..1 slow drunken sway of the view (used when the player is freezing).")]
+        public float sway;
         public bool cinematic;
         public Vector3 cinePos;
         public Quaternion cineRot = Quaternion.identity;
@@ -55,6 +57,12 @@ namespace Civ
             currentDist = want < currentDist ? want : Mathf.Lerp(currentDist, want, Time.deltaTime * 4f);
 
             transform.position = pivot + dir * currentDist;
+            if (sway > 0.001f)
+            {
+                float tt = Time.time;
+                rot *= Quaternion.Euler((Mathf.PerlinNoise(tt * 0.35f, 0f) - 0.5f) * 5f * sway, (Mathf.PerlinNoise(0f, tt * 0.3f) - 0.5f) * 7f * sway,
+                    Mathf.Sin(tt * 0.6f) * 2.5f * sway);
+            }
             transform.rotation = rot;
         }
 

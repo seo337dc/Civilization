@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Civ
 {
     /// <summary>A close-up job at the fire (rubbing the plough, blowing on the ember): takes the controls away,
-    /// crouches the survivor beside the spot and puts the camera low at its side, then gives it all back.</summary>
+    /// crouches the survivor at the spot and cuts to the <see cref="FireBench"/> close-up, then gives it all back.</summary>
     public abstract class FireTask : MonoBehaviour
     {
         public bool Running { get; protected set; }
@@ -14,8 +14,10 @@ namespace Civ
         protected PlayerController player;
         protected ThirdPersonCamera cam;
 
-        /// <summary>Crouches beside <paramref name="spot"/>, on the side the player came from, and frames it from the side.</summary>
-        protected void Crouch(FirePit p, Vector3 spot, Vector3 fallbackSide, float camDistance = 1.7f, float camHeight = 1.05f, float camBack = 0.35f)
+        /// <summary>Crouches in front of <paramref name="spot"/> looking along <paramref name="viewDir"/> and cuts to the
+        /// close-up: eyes <paramref name="camBack"/> behind and <paramref name="camUp"/> above it, hands on the two grips.</summary>
+        protected void Crouch(FirePit p, Vector3 spot, Vector3 viewDir, Transform gripL, Transform gripR, bool flipL = false, bool flipR = false,
+            float camBack = 0.5f, float camUp = 0.7f, Vector3? lookAt = null)
         {
             pit = p;
             director = FindAnyObjectByType<EpisodeDirector>();
@@ -24,27 +26,36 @@ namespace Civ
             cam = director.cam;
             Running = true;
             director.SetInputs(false);
-            if (!player) return;
 
-            Vector3 side = player.transform.position - spot;
-            side.y = 0f;
-            if (side.sqrMagnitude < 0.01f) side = fallbackSide;
-            side.y = 0f;
-            side.Normalize();
-            player.Teleport(new Vector3(spot.x, player.transform.position.y, spot.z) + side * 0.75f, Quaternion.LookRotation(-side));
-            player.GetUp = 0.65f;
-            if (!cam) return;
-            Vector3 right = Vector3.Cross(Vector3.up, side);
-            // from the side, so the body does not hide what the hands are doing
-            cam.cinePos = spot + right * camDistance + side * camBack + Vector3.up * camHeight;
-            cam.cineRot = Quaternion.LookRotation(spot + Vector3.up * 0.15f - cam.cinePos);
-            cam.cinematic = true;
+            viewDir.y = 0f;
+            if (viewDir.sqrMagnitude < 1e-4f) viewDir = Vector3.forward;
+            viewDir.Normalize();
+            if (player)
+            {
+                player.Teleport(new Vector3(spot.x, player.transform.position.y, spot.z) - viewDir * 0.75f, Quaternion.LookRotation(viewDir));
+                player.GetUp = 0.65f;
+            }
+
+            Vector3 camPos = spot - viewDir * camBack + Vector3.up * camUp;
+            Vector3 look = lookAt ?? spot + Vector3.up * 0.04f;
+            if (p.bench)
+            {
+                p.bench.Hold(gripL, gripR, flipL, flipR);
+                p.bench.Enter(director, camPos, look);
+            }
+            else if (cam)
+            {
+                cam.cinePos = camPos;
+                cam.cineRot = Quaternion.LookRotation(look - camPos);
+                cam.cinematic = true;
+            }
         }
 
-        /// <summary>Stands back up and hands the controls back.</summary>
+        /// <summary>Leaves the close-up, stands back up and hands the controls back.</summary>
         protected void StandUp()
         {
             Running = false;
+            if (pit && pit.bench) { pit.bench.Exit(); return; }
             if (player) player.GetUp = -1f;
             if (cam) cam.cinematic = false;
             director.SetInputs(true);

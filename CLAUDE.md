@@ -1,7 +1,7 @@
 # CLAUDE.md: 다음 작업자(AI)를 위한 인수인계
 
 이 파일은 다른 PC에서 이 프로젝트를 이어받는 AI가 지금까지의 작업 방식을 그대로 따라 할 수 있게 남긴 기록이다.
-게임 소개와 조작, 메뉴 설명은 `README.md`에 있다. 여기에는 **일하는 방식**과 **디자인을 코드로 넣는 방법**을 적는다.
+게임 소개와 조작, 메뉴 설명은 `README.md`에 있다. 사람과 AI가 일을 주고받는 흐름과 EP.1 진행표는 `docs/AI_WORKFLOW.md`에 있다. 여기에는 **일하는 방식**과 **디자인을 코드로 넣는 방법**을 적는다.
 
 ---
 
@@ -114,7 +114,7 @@ HUD는 `HUD.cs`와 `HUD.*.cs`(창마다 파일 하나)가 실행 중에 uGUI로 
 ```powershell
 $src = "<원본 프로젝트 경로>"
 $dst = "<미러 경로>"      # 처음 한 번은 원본 폴더 전체를 복사해 둔다 (Library 포함하면 첫 임포트가 빨라진다)
-$U   = "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe"
+$U   = "C:\Program Files\Unity\Hub\Editor\6000.7.0f1-x86_64\Editor\Unity.exe"   # 같은 버전의 다른 폴더는 설치가 깨져 있었다
 robocopy "$src\Assets\Scripts" "$dst\Assets\Scripts" /MIR /R:0 /W:0 /NFL /NDL /NJH /NJS /NP
 
 # 씬 생성 (컴파일 오류 확인 겸용)
@@ -124,6 +124,10 @@ Select-String "$dst\Build.log" -Pattern "error CS|\[Civ\]|Exception:"
 # Windows 실행 파일
 Start-Process $U -ArgumentList "-batchmode","-quit","-projectPath",$dst,"-executeMethod","CivEditor.EP1SceneBuilder.BuildWindows","-logFile","$dst\BuildWindows.log" -Wait
 ```
+
+- 미러 경로가 길면 패키지 압축 해제가 깨진다. `subst Q: <미러 경로>`로 짧게 붙여 쓰고 끝나면 `subst Q: /D`.
+- 이 명령을 .ps1로 저장할 때는 UTF-8 BOM을 붙인다. 없으면 한글 경로가 깨져 복사가 조용히 실패하고 옛 코드로 빌드된다.
+- 미러에서 새로 생긴 `.cs.meta`는 원본으로 복사해 온다.
 
 정상이면 로그에 `[Civ] EP1 scene built`, `[Civ] EP0 scene built`, `[Civ] BUILD RESULT: Succeeded`가 찍힌다. `FindObjectsSortMode` 관련 경고(CS0618)는 원래 있던 것이라 무시해도 된다.
 
@@ -163,8 +167,10 @@ Start-Process $U -ArgumentList "-batchmode","-quit","-projectPath",$dst,"-execut
 | `HUD.Markers.cs`, `HUD.Bag.cs`, `HUD.Card.cs`, `HUD.Sprites.cs` | 마커와 길 안내 / 가방 창 / 획득 카드 / 코드로 그린 스프라이트와 아이템 아이콘 |
 | `EpisodeDirector.cs` | 에피소드 디렉터의 부모. 플레이어, 카메라, HUD 참조, `SetInputs()`, 카메라 컷 `CutTo()`/`EndShot()`, 하늘 복사, 끝 화면 키. 새 에피소드 디렉터는 이걸 상속한다 |
 | `EP0Director.cs` | EP.0 진행(깨어남 → 가게 배낭 → 마트 → 해 질 녘 탈출). 아이템 장면은 `OpenItem()` → `CardLine()` → `CloseItem()`, `hud.SetObjective()`로 목표 |
-| `GameDirector.cs`, `QuestManager.cs`, `FirePit.cs`, `Warmth.cs` | EP.1 진행, 체온. 불 피우기 단계: 재료 모으기 → 모닥불 자리(Built) → 칼로 밑판에 홈 파기(Carved) → 길게 밀다 실패(`Learned`) → 박자 문지르기 → 밑판에 불씨(Ember) → 마른 풀로 옮겨 불기(Nest) → 풀에 불꽃(Flame, 그냥 두면 `flameSeconds` 뒤 사그라들어 `Smouldering` 상태로 다시 불어야 함) → 가는 가지(Kindled) → 굵은 가지(Lit). 엔딩은 불 앞에 앉은 뒤 비가 내리기 시작하며 끝난다(`GameDirector.rain`, `ProceduralAudio.rainVolume`, `FirePit.Douse`). 에피소드 제목 화면은 없다 |
-| `FireTask.cs` | 불 앞에 웅크려 앉히고 옆에서 카메라를 잡는 공통 부분(`Crouch`, `StandUp`). `FireRub`, `FireBlow`가 물려받는다 |
+| `GameDirector.cs`, `QuestManager.cs`, `FirePit.cs`, `Warmth.cs` | EP.1 진행, 체온. 불 피우기 단계: 바람 피할 곳 찾기(Shelter) → 재료 모으기 → 모닥불 자리(Built) → 칼로 밑판에 홈 파기(Carved) → 길게 밀다 실패(`Learned`) → 박자 문지르기 → 밑판에 불씨(Ember) → 마른 풀로 옮겨 불기(Nest) → 풀에 불꽃(Flame, 그냥 두면 `flameSeconds` 뒤 사그라들어 `Smouldering` 상태로 다시 불어야 함) → 가는 가지(Kindled) → 굵은 가지(Lit). 단계마다 불의 모양이 작업하는 자리에서 따로 바뀐다: 홈 끝에 쌓이는 검은 가루와 실연기(`wisp`, `emberDust`) → 숨 쉬듯 깜박이는 불씨(`emberGlow`, `emberLight`) → 불기 초반엔 풀에서 연기만(`nestSmoke`) → 0.45부터 붉은 빛이 번지고 풀이 그을림(`nestGlow`, `nestLight`, 풀 색은 MaterialPropertyBlock) → 0.85부터 불꽃 혀(`nestFlame`) → 불붙은 풀을 장작 밑으로 옮겨 작은 불꽃과 많은 연기(`SetGrassFlame`, `TuckNest`) → 가지부터 본 불(`fire`). 엔딩은 불 앞에 앉은 뒤 비가 내리기 시작하며 끝난다(`GameDirector.rain`, `ProceduralAudio.rainVolume`, `FirePit.Douse`). 에피소드 제목 화면은 없다 |
+| `ShelterSpot.cs` | 1단계 "바람 피할 곳 찾기"의 후보 자리. 세 곳(도로 한복판: 바람, 배수구 옆: 젖은 땅, 무너진 벽 뒤 빈터: 정답)에 "쉴 곳?" 표시가 뜨고, 들어서면 대사가 나온다. 자리마다 `coldScale`로 체온이 떨어지는 속도가 달라진다(바람 2.5배, 벽 뒤 0.35배). 체온은 60%에서 입김과 한마디, 30% 아래부터 걸음이 느려지고(0일 때 절반, 죽지는 않음), 10% 아래면 화면이 뿌옇고 시야가 흔들린다(`ThirdPersonCamera.sway`, HUD Haze) |
+| `FireTask.cs` | 불 앞 작업의 공통 부분(`Crouch`, `StandUp`). 조작을 막고 그 자리에 쪼그려 앉힌 뒤 `FireBench` 확대 화면으로 넘긴다. `FireRub`, `FireBlow`가 물려받는다 |
+| `FireBench.cs` | 불 피우기 확대 화면(작업 화면). 짧게 암전한 뒤 눈높이 시점으로 끊어 넘어가고, 몸은 숨기고 확대 전용 팔 두 개(`MannequinBuilder.CloseUpArm`, 마네킹과 같은 메시)를 보여 준다. 손은 도구에 붙은 쥘 자리(`GripL`, `GripR`, forward가 쥐는 축)를 매 프레임 따라가서 막대가 움직이면 손도 같이 움직인다(`Hold`). 어깨 위치는 눈 아래 양옆으로 잡는다. 들어가 있는 동안만 보조광(`fill`)을 켠다 |
 | `FireBlow.cs`, `HUD.Blow.cs` | 숨 불기 미니게임. Space를 누르고 있으면 숨이 줄며 불씨가 커지고, 숨이 바닥난 채 계속 누르면 오히려 꺼져 간다. 놓으면 숨이 차오르고 불씨는 조금 식는다. AutoTest는 `FireBlow.Auto` |
 | `FireRub.cs`, `HUD.Rub.cs` | 박자 문지르기 미니게임. A, D를 번갈아 짧고 일정하게 누르면 열이 오르고, 같은 쪽 두 번, 느린 밀기, 멈춤은 열을 깎는다. Esc로 그만둔다. AutoTest는 `FireRub.Auto` |
 | `Examine.cs`, `Pickup.cs`, `BackpackPickup.cs` | 조사 지점, 줍는 아이템, 배낭 |
@@ -174,7 +180,14 @@ Start-Process $U -ArgumentList "-batchmode","-quit","-projectPath",$dst,"-execut
 | `ItemShowcase.cs`, `Waypoint.cs` | 획득 카드 무대, 길 안내 지점 |
 | `AutoTest.cs` | `-civ-autotest` 자동 진행 테스트 |
 
-## 8. 현재 상태와 남은 것 (2026-12-15 기준)
+## 8. 현재 상태와 남은 것 (2026-12-24 기준)
+
+- EP.1 불 피우기를 쇼츠 장면 하나에 미션 하나씩 다시 맞추는 중이다. 진행표는 `docs/AI_WORKFLOW.md` 4장. 1단계 자리 찾기는 끝났고, 다음은 확대 화면(`FireBench`) 위에서 홈 파기를 칼질로 다시 만드는 것이다.
+- 불 피우기 작업은 모두 확대 화면에서 한다. 지금은 문지르기와 숨 불기만 들어가 있고, 단계마다 들어갔다 나온다. 다 옮기면 한 번 들어가서 끝까지 이어지게 묶을 계획이다.
+- 확인 못 한 것: 풀 불꽃 단계에서 바깥 화면으로 돌아왔을 때 장작 꼭대기에 보이는 밝은 점의 원인. 재로 사그라든 뒤 다시 불 때는 확대 화면에 손이 없다.
+
+아래는 2026-12-15 기록이다.
+
 
 - 최근 반영: 흰 구체 제거와 길 안내, 가게(행복슈퍼)와 대형마트 외관/실내 재작업, 잔해와 박스 충돌, 거리 쓰레기, I 가방 창, 아이템 획득 카드.
 - 자동 테스트 EP.0, EP.1 모두 PASS.

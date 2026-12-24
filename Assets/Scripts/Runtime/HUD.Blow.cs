@@ -70,7 +70,12 @@ namespace Civ
             blowKey.localScale = Vector3.one * (blowing ? 1.08f : 1f);
 
             if (choked > 0f) { blowCue.text = "<color=#ff9a7a>숨이 찼다. 놓고 들이마시자</color>"; return; }
-            if (blowing) { blowCue.text = glow > 0.7f ? "<color=#a8d98c>연기가 짙어진다</color>" : "붉은 빛이 번진다"; return; }
+            // the same order the fire shows it: smoke first, then the red glow, then flame about to come
+            if (blowing)
+            {
+                blowCue.text = glow < 0.45f ? "연기가 피어오른다" : glow < 0.85f ? "붉은 빛이 번진다" : "<color=#a8d98c>곧 붙는다</color>";
+                return;
+            }
             blowCue.text = breath > 0.99f ? "Space를 길게 눌러 숨을 불어 넣자" : "숨을 고르고 다시";
         }
     }

@@ -14,6 +14,8 @@ namespace Civ
 
         [Tooltip("Moves along the groove; the plough stick hangs off it.")]
         public Transform ploughPivot;
+        [Tooltip("Where the close-up hands hold the plough stick (forward = along the stick).")]
+        public Transform gripL, gripR;
         public float strokeHalf = 0.16f;
         public float gainSteady = 3.4f, gainUneven = 2f, gainSlow = 0.6f, sameSidePenalty = 4f;
         public float cool = 5f, coolIdle = 16f;
@@ -33,7 +35,11 @@ namespace Civ
             strokes = 0;
             lastInterval = 0f;
             warnedCool = false;
-            Crouch(p, ploughPivot ? ploughPivot.position : p.transform.position, ploughPivot ? -ploughPivot.forward : Vector3.back);
+            Vector3 spot = ploughPivot ? ploughPivot.position : p.transform.position;
+            // kneeling behind and to the handle side of the stick: the hands close, the groove ahead of them
+            Vector3 view = ploughPivot ? ploughPivot.forward - ploughPivot.right * 0.8f : Vector3.forward;
+            Crouch(p, spot, view, gripL, gripR, flipL: true, camBack: 0.62f, camUp: 0.78f,
+                lookAt: gripR ? Vector3.Lerp(spot, gripR.position, 0.35f) : (Vector3?)null);
             if (hud) hud.ShowRub(true);
             Started?.Invoke();
         }

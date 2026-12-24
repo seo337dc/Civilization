@@ -81,6 +81,23 @@ namespace CivEditor
             new(0.6f, 0f, 0f, -0.008f),
         }));
 
+        /// <summary>A lone arm for the fire close-up: forearm hanging from the elbow along -Y, a gripping hand at its end
+        /// (the fist closes around the hand's local Z) and the upper arm running straight back up toward the shoulder.
+        /// Uses the same meshes as the survivor, so it looks like his own arm.</summary>
+        public static Transform CloseUpArm(Transform parent, string meshFolder, Material body, string side)
+        {
+            meshDir = meshFolder;
+            float s = side == "R" ? 1f : -1f;
+            var elbow = Node("CloseUpArm" + side, parent, Vector3.zero);
+            Part("Forearm" + side, elbow, Get("Forearm", () => MeshGen.Taper("Forearm", 0.255f, 0.038f, 0.029f)), body);
+            var hand = Node("Hand" + side, elbow, new Vector3(0f, -0.255f, 0f));
+            Hand(hand, side, s, body, grip: true);
+            var upper = Node("Upper" + side, elbow, Vector3.zero);
+            upper.localRotation = Quaternion.Euler(180f, 0f, 0f);
+            Part("UpperArm" + side, upper, Get("UpperArm", () => MeshGen.Taper("UpperArm", 0.29f, 0.048f, 0.037f, 1f, 1f, 0.004f)), body);
+            return elbow;
+        }
+
         static Transform Arm(string side, float s, Transform torso, Material body, out Transform elbow, out Transform hand)
         {
             var shoulder = Node("Shoulder" + side, torso, new Vector3(s * 0.185f, 0.505f, -0.005f));

@@ -13,6 +13,9 @@ namespace Civ
         /// <summary>AutoTest: blows in long breaths by itself.</summary>
         public static bool Auto;
 
+        [Tooltip("Where the close-up hands cup the grass nest (forward = the axis the fingers curl around).")]
+        public Transform gripL, gripR;
+
         public float gain = 13f, cool = 3.5f, choke = 8f;
         [Tooltip("Breath used per second of blowing, and drawn back per second of rest (0..1).")]
         public float drain = 0.45f, refill = 0.8f;
@@ -29,7 +32,10 @@ namespace Civ
             Glow = startGlow;
             Breath = 1f;
             autoBlow = true;
-            Crouch(p, spot, Vector3.back, 1.6f, 0.8f, -0.45f);   // from the far side, so his body stays out of the shot
+            // same eyes as at the board; cupping the nest, or bare hands over the smouldering pit
+            Vector3 view = p.rub && p.rub.ploughPivot ? p.rub.ploughPivot.forward : Vector3.forward;
+            bool atNest = !p.Smouldering;
+            Crouch(p, spot, view, atNest ? gripL : null, atNest ? gripR : null, camBack: 0.4f, camUp: 0.6f);
             if (hud) hud.ShowBlow(true);
             Started?.Invoke();
         }

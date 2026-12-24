@@ -16,7 +16,7 @@ namespace Civ
         Text subtitle, objTitle, objBody, hint, titleSmall, titleBig, footer, warmLabel;
         CanvasGroup subtitleGroup, objGroup, hintGroup, titleGroup, footerGroup, warmGroup;
         RectTransform warmFill;
-        Image warmFillImg, fade, frost;
+        Image warmFillImg, fade, frost, haze;
 
         readonly Queue<(string text, float dur)> queue = new();
         bool speaking;
@@ -43,6 +43,9 @@ namespace Civ
 
             frost = MakeImage("Frost", root, new Color(0.55f, 0.72f, 0.9f, 0f));
             Stretch(frost.rectTransform);
+            haze = MakeImage("Haze", root, new Color(0.82f, 0.84f, 0.88f, 0f));   // the freezing blur, below 10%
+            Stretch(haze.rectTransform);
+            haze.raycastTarget = false;
 
             // subtitle
             subtitle = MakeText("Subtitle", root, 44, TextAnchor.MiddleCenter, Color.white);
@@ -242,6 +245,10 @@ namespace Civ
             var c = frost.color;
             c.a = Mathf.MoveTowards(c.a, frostTarget, Time.deltaTime * 0.3f);
             frost.color = c;
+            float hazeTarget = statsVisible ? Mathf.InverseLerp(0.1f, 0f, n) * (0.08f + Mathf.Sin(Time.time * 1.3f) * 0.04f) : 0f;
+            var h = haze.color;
+            h.a = Mathf.MoveTowards(h.a, hazeTarget, Time.deltaTime * 0.25f);
+            haze.color = h;
         }
 
         void OnDestroy() { if (bagOpen || journalOpen) UIState.Modal = false; }

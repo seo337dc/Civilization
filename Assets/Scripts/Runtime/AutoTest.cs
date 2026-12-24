@@ -52,9 +52,36 @@ namespace Civ
             Debug.Log("[AUTOTEST] intro done, step=" + quest.CurrentStep);
             yield return new WaitForSecondsRealtime(0.6f);
             yield return Snap("2_gameplay");
+            var cc = interactor.GetComponent<CharacterController>();
+
+            // step 1: find shelter. Two wrong spots first, then the lot behind the wall
+            if (quest.CurrentStep != QuestManager.Step.Shelter) { Fail("expected the shelter step"); yield break; }
+            var warmth = interactor.GetComponent<Warmth>();
+            foreach (var name in new[] { "OpenRoad", "Flooded", "BehindWall" })
+            {
+                var spot = ShelterSpot.All.FirstOrDefault(x => x.name == name);
+                if (!spot) { Fail("no shelter spot " + name); yield break; }
+                Teleport(cc, spot.transform.position + new Vector3(0.6f, 0.1f, -0.6f));
+                yield return WaitFor(() => spot.Visited, 5f, "visit " + name);
+                if (failed) yield break;
+                yield return new WaitForSecondsRealtime(0.5f);
+                Debug.Log($"[AUTOTEST] spot {name} step={quest.CurrentStep} cold={warmth.ColdScale}");
+                yield return Snap("2_spot_" + name);
+                if (!spot.correct && quest.CurrentStep != QuestManager.Step.Shelter) { Fail("a wrong spot ended the shelter step"); yield break; }
+            }
+            if (quest.CurrentStep != QuestManager.Step.Gather) { Fail("expected Gather after finding shelter"); yield break; }
+
+            // the cold at its worst: frost, haze, sway and a slow walk, then back to normal
+            Teleport(cc, new Vector3(0f, 0.1f, 20f));
+            warmth.value = warmth.max * 0.04f;
+            yield return new WaitForSecondsRealtime(1.5f);
+            float slow = interactor.GetComponent<PlayerController>().SpeedMultiplier;
+            Debug.Log($"[AUTOTEST] freezing speed={slow:0.00}");
+            yield return Snap("2_freezing");
+            if (slow > 0.7f) { Fail("freezing should slow the walk"); yield break; }
+            warmth.value = warmth.max * 0.7f;
 
             bool cardShot = false;
-            var cc = interactor.GetComponent<CharacterController>();
             foreach (var p in Interactables.All.OfType<Pickup>().ToList())
             {
                 Teleport(cc, p.transform.position + Vector3.back * 0.8f);
@@ -106,6 +133,7 @@ namespace Civ
             yield return WaitFor(() => fire.rub.Heat > 60f, 30f, "rub heat");
             if (failed) yield break;
             yield return Snap("3d_rubbing");
+            if (fire.bench && !fire.bench.Active) { Fail("rubbing should be in the close-up view"); yield break; }
             yield return WaitFor(() => fire.CurrentState == FirePit.State.Ember, 30f, "rub to ember");
             if (failed) yield break;
             if (quest.CurrentStep != QuestManager.Step.Ember || fire.rub.Running) { Fail("expected the ember step, standing"); yield break; }
@@ -117,6 +145,9 @@ namespace Civ
             fire.Interact(interactor);
             yield return null;
             if (fire.CurrentState != FirePit.State.Nest || !fire.blow || !fire.blow.Running) { Fail("blowing did not start"); yield break; }
+            yield return WaitFor(() => fire.blow.Glow > 30f, 30f, "blow smoke");
+            if (failed) yield break;
+            yield return Snap("3f0_smoke");
             yield return WaitFor(() => fire.blow.Glow > 55f, 30f, "blow glow");
             if (failed) yield break;
             yield return Snap("3f_blowing");

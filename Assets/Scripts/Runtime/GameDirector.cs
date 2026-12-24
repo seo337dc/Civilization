@@ -20,7 +20,8 @@ namespace Civ
         public float nightDuration = 16f;
 
         float dusk, night, orbitAngle;
-        bool duskRunning, ended, canRestart, saidCold;
+        bool duskRunning, ended, canRestart;
+        int coldStage;   // 0 fine, 1 numb fingers (60%), 2 heavy legs (30%), 3 blurred head (10%)
         /// <summary>The ending has played out to the end screen.</summary>
         public bool Finished => canRestart;
         float skyExposure0 = 1.2f;
@@ -37,20 +38,21 @@ namespace Civ
         {
             SetInputs(false);
             warmth.Paused = true;
+            warmth.value = warmth.max * 0.72f;   // already chilled from the walk out of the mart
             hud.SetFade(1f);
             yield return new WaitForSeconds(1.2f);
             // picks up right where EP.0 ends (out of the mart at dusk), so no recap and no control hints again
             StartCoroutine(hud.FadeTo(0f, 3f));
             yield return new WaitForSeconds(1.2f);
-            yield return hud.SayAndWait(Rich.Narrate("고가도로 앞, 길 왼편에 바람이 덜 드는 빈터가 있다."), 3.5f);
-            yield return hud.SayAndWait("저기다. 땔감부터 모으자.", 3f);
+            yield return hud.SayAndWait(Rich.Narrate("해가 능선 아래로 떨어지자 바람이 칼처럼 차가워진다."), 3.6f);
+            yield return hud.SayAndWait("가만히 있으면 얼어. 바람부터 피하자.", 3f);
             hud.BeginTranscript();
 
             SetInputs(true);
             warmth.Paused = false;
             hud.statsVisible = true;
             duskRunning = true;
-            quest.BeginGather();
+            quest.BeginShelter();
         }
 
         public void PlayEnding()
@@ -104,11 +106,12 @@ namespace Civ
         IEnumerator RainIn(float seconds)
         {
             if (rain) rain.Play();
+            float wind0 = sound ? sound.windVolume : 0.6f;
             for (float t = 0f; t < 1f; t += Time.deltaTime / seconds)
             {
                 float k = t * t;
                 if (rain) { var e = rain.emission; e.rateOverTime = rainRate * k; }
-                if (sound) { sound.rainVolume = k * 0.8f; sound.windVolume = Mathf.Lerp(0.6f, 0.8f, k); }
+                if (sound) { sound.rainVolume = k * 0.8f; sound.windVolume = Mathf.Lerp(wind0, 0.8f, k); }
                 firePit.Douse(k);
                 yield return null;
             }
@@ -126,14 +129,27 @@ namespace Civ
                 UpdateOrbit();
             }
 
-            if (!ended && !saidCold && warmth && !warmth.Paused && warmth.Normalized < 0.3f)
-            {
-                saidCold = true;
-                hud.Say("몸이 식는다. 서둘러야 해.");
-            }
+            if (!ended && warmth && !warmth.Paused) UpdateCold();
+            else if (cam) cam.sway = Mathf.MoveTowards(cam.sway, 0f, Time.deltaTime);
 
             var kb = Keyboard.current;
             if (canRestart && kb != null) RestartOrQuit(kb);
+        }
+
+        /// <summary>The cold in three steps: numb fingers, heavy legs (Warmth slows the walk), then a foggy head
+        /// (the view sways and HUD.UpdateWarmth hazes the screen). Each step speaks once; the wind sound follows shelter.</summary>
+        void UpdateCold()
+        {
+            float n = warmth.Normalized;
+            if (coldStage < 1 && n < 0.6f) { coldStage = 1; hud.Say("손끝이 저려 온다.", 2.6f); }
+            if (coldStage < 2 && n < 0.3f) { coldStage = 2; hud.Say("다리가 무거워. 서둘러야 해.", 2.8f); }
+            if (coldStage < 3 && n < 0.1f) { coldStage = 3; hud.Say(Rich.Narrate("눈앞이 뿌옇게 흐려진다."), 3f); }
+            if (cam) cam.sway = Mathf.MoveTowards(cam.sway, Mathf.InverseLerp(0.1f, 0f, n), Time.deltaTime * 0.5f);
+            if (sound)
+            {
+                float want = Mathf.Clamp(0.3f + 0.25f * warmth.ColdScale, 0.25f, 1f);
+                sound.windVolume = Mathf.MoveTowards(sound.windVolume, want, Time.deltaTime * 0.4f);
+            }
         }
 
         void UpdateOrbit()

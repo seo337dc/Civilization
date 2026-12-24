@@ -8,7 +8,11 @@ namespace Civ
     /// rub once the long, slow way and fail, then rub in short quick strokes (<see cref="FireRub"/>) until a red
     /// ember shows in the dust (Ember) → move it into a nest of dry grass and blow on it (<see cref="FireBlow"/>, Nest)
     /// → the grass bursts into flame under the sticks (Flame) → thin twigs first (Kindled) → thick sticks (Lit).
-    /// Left alone, the burning grass dies back to a glow and has to be blown on again.</summary>
+    /// Left alone, the burning grass dies back to a glow and has to be blown on again.
+    /// Each stage has its own look, where the work is: black dust piling up at the end of the groove with a thin
+    /// wisp (rubbing) → a red point breathing in the dust (ember) → white smoke out of the grass and no fire (early
+    /// blowing) → a red glow spreading through the grass as it chars (late blowing) → the burning tuft tucked under
+    /// the sticks, small quick flames and a lot of smoke (grass flame) → the twigs catch (kindled) → a real fire (lit).</summary>
     public class FirePit : MonoBehaviour, IInteractable, IMarked
     {
         public enum State { Empty, Built, Carved, Ember, Nest, Flame, Kindled, Lit }
@@ -33,10 +37,21 @@ namespace Civ
         [Tooltip("Thin twigs laid on once the grass burns.")]
         public GameObject kindling;
         public ParticleSystem smoke, fire, embers;
+        [Tooltip("Thin smoke at the end of the groove while rubbing and from the ember.")]
+        public ParticleSystem wisp;
+        [Tooltip("Smoke and small flames out of the grass nest itself.")]
+        public ParticleSystem nestSmoke, nestFlame;
+        [Tooltip("The black dust heap (grows while rubbing) and the red point in it.")]
+        public Transform emberDust, emberGlow;
+        public Light emberLight;
+        [Tooltip("Where the burning tuft ends up, under the stacked sticks (local to the nest's parent).")]
+        public Vector3 tuckedNest = new Vector3(0f, 0.05f, 0f);
         public Light fireLight;
         public ProceduralAudio sound;
         public FireRub rub;
         public FireBlow blow;
+        [Tooltip("The close-up work view the fire tasks cut to.")]
+        public FireBench bench;
 
         public State CurrentState { get; private set; } = State.Empty;
         /// <summary>True after the first, failed attempt: from then on E starts the stroke mini game.</summary>
@@ -47,8 +62,12 @@ namespace Civ
         public event Action FirstRubFailed, FlameDying, BurnedDown;
         public static FirePit Instance { get; private set; }
 
-        float flameLeft;
+        float flameLeft, dustPile, glowNow;
         bool warnedDying;
+        Renderer[] grass;
+        MaterialPropertyBlock mpb;
+        static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        static readonly Color DryGrass = new Color(0.66f, 0.55f, 0.3f), CharredGrass = new Color(0.42f, 0.16f, 0.05f), AshGrass = new Color(0.16f, 0.13f, 0.12f);
 
         void Awake()
         {
@@ -62,6 +81,15 @@ namespace Civ
             SetRate(smoke, 0f);
             SetRate(fire, 0f);
             SetRate(embers, 0f);
+            SetRate(wisp, 0f);
+            SetRate(nestSmoke, 0f);
+            SetRate(nestFlame, 0f);
+            mpb = new MaterialPropertyBlock();
+            if (nest)
+            {
+                var all = nest.GetComponentsInChildren<Renderer>(true);
+                grass = System.Array.FindAll(all, r => !(r is ParticleSystemRenderer) && (!nestGlow || r.transform != nestGlow));
+            }
             if (fireLight)
             {
                 fireLight.intensity = 0f;
@@ -149,7 +177,7 @@ namespace Civ
                 case State.Carved when !Learned:
                     // the long, slow push only warms the wood: a wisp of smoke and then nothing
                     Learned = true;
-                    SetRate(smoke, 0f);
+                    SetRate(wisp, 0f);
                     if (sound) sound.fireVolume = 0f;
                     FirstRubFailed?.Invoke();
                     break;
@@ -161,7 +189,10 @@ namespace Civ
                 case State.Ember:
                     // tip the ember off the board into the grass, then blow straight away
                     if (ember) ember.SetActive(false);
+                    SetRate(wisp, 0f);
+                    if (emberLight) emberLight.intensity = 0f;
                     if (nest) nest.SetActive(true);
+                    SetGrassTint(DryGrass);
                     SetBlowGlow(0.15f, false);
                     SetState(State.Nest);
                     StartBlow(15f);
@@ -172,8 +203,13 @@ namespace Civ
                     break;
 
                 case State.Flame:
+                    // the twigs catch from the grass: the main fire takes over and the tuft burns away under it
                     if (kindling) kindling.SetActive(true);
-                    SetFlame(0.6f);
+                    SetRate(nestFlame, 0f);
+                    SetRate(nestSmoke, 0f);
+                    if (nest) nest.SetActive(false);
+                    if (nestLight) nestLight.intensity = 0f;
+                    SetFlame(0.55f);
                     SetState(State.Kindled);
                     break;
 
@@ -195,8 +231,9 @@ namespace Civ
             if (CurrentState == State.Built) SetGroove(t);
             else if (CurrentState == State.Carved && !Learned)
             {
-                // never gets past a thin wisp
-                SetRate(smoke, Mathf.Min(t, 0.5f) * 8f);
+                // never gets past a thin wisp, and only a pinch of dust
+                ShowDust(Mathf.Min(t, 0.5f) * 0.4f);
+                SetRate(wisp, Mathf.Min(t, 0.5f) * 6f);
                 if (sound) sound.fireVolume = Mathf.Min(t, 0.5f) * 0.12f;
             }
         }
@@ -204,8 +241,10 @@ namespace Civ
         /// <summary>Visuals while the stroke game runs: 0 cold … 1 about to catch.</summary>
         public void SetRubHeat(float h)
         {
-            SetRate(smoke, h * 26f);
-            SetRate(embers, h > 0.75f ? (h - 0.75f) * 24f : 0f);
+            // the dust heap only grows; the wisp starts once the wood is hot and thickens toward the ember
+            ShowDust(Mathf.Max(dustPile, 0.3f + h * 0.7f));
+            SetRate(wisp, h < 0.3f ? 0f : (h - 0.3f) * 45f);
+            if (emberLight) emberLight.intensity = h > 0.85f ? (h - 0.85f) * 1.2f : 0f;
             if (sound) sound.fireVolume = h * 0.3f;
         }
 
@@ -213,25 +252,27 @@ namespace Civ
         public void RubDone()
         {
             if (CurrentState != State.Carved) return;
-            SetRate(smoke, 3f);
-            SetRate(embers, 0f);
+            ShowDust(1f);
+            if (emberGlow) emberGlow.gameObject.SetActive(true);
+            SetRate(wisp, 2.5f);
             if (sound) sound.fireVolume = 0.05f;
-            if (ember) ember.SetActive(true);
             SetState(State.Ember);
         }
 
-        /// <summary>Visuals while blowing: 0 a dull point … 1 about to flare.</summary>
+        /// <summary>Visuals while blowing: 0 a dull point … 1 about to flare.
+        /// Below 0.45 it is only smoke out of the grass, thicker the more it gets; past that a red glow spreads and
+        /// the grass chars; near the end little tongues of flame peek out.</summary>
         public void SetBlowGlow(float g, bool blowing)
         {
-            float lift = blowing ? 1.25f : 1f;
-            if (nestGlow) nestGlow.localScale = Vector3.one * Mathf.Lerp(0.02f, 0.06f, g) * lift;
-            if (Smouldering)
-            {
-                if (fireLight) fireLight.intensity = Mathf.Lerp(0.2f, 1.2f, g) * lift;
-                SetRate(embers, g * 6f);
-            }
-            else if (nestLight) nestLight.intensity = Mathf.Lerp(0.08f, 0.6f, g) * lift;
-            SetRate(smoke, 2f + g * 14f);
+            glowNow = g;
+            float lift = blowing ? 1.2f : 1f;
+            float red = Mathf.InverseLerp(0.45f, 0.9f, g);
+            if (nestGlow) nestGlow.localScale = Vector3.one * (red > 0f ? Mathf.Lerp(0.03f, 0.12f, red) * lift : 0.001f);
+            if (nestLight) nestLight.intensity = red * 0.9f * lift;
+            SetGrassTint(Smouldering ? Color.Lerp(AshGrass, CharredGrass, red) : Color.Lerp(DryGrass, CharredGrass, red));
+            SetRate(nestSmoke, (Smouldering ? 1f : 3f) + g * 36f * (blowing ? 1.3f : 1f));
+            SetRate(nestFlame, g > 0.85f ? (g - 0.85f) * 50f : 0f);
+            if (Smouldering) SetRate(embers, red * 5f);
             if (sound) sound.fireVolume = 0.04f + g * 0.2f;
         }
 
@@ -239,28 +280,87 @@ namespace Civ
         public void BlowDone()
         {
             if (CurrentState != State.Nest) return;
-            if (nest) nest.SetActive(false);
-            if (nestLight) nestLight.intensity = 0f;
+            bool wasSmouldering = Smouldering;
             Smouldering = false;
             flameLeft = flameSeconds;
             warnedDying = false;
-            SetFlame(0.3f);
+            SetRate(embers, 0f);
+            SetGrassFlame(1f);
+            if (!wasSmouldering) StartCoroutine(TuckNest());
             SetState(State.Flame);
+        }
+
+        /// <summary>The burning tuft goes in under the sticks in a short arc.</summary>
+        System.Collections.IEnumerator TuckNest()
+        {
+            if (!nest) yield break;
+            var t = nest.transform;
+            Vector3 from = t.localPosition;
+            for (float k = 0f; k < 1f; k += Time.deltaTime / 0.8f)
+            {
+                float e = Mathf.SmoothStep(0f, 1f, k);
+                t.localPosition = Vector3.Lerp(from, tuckedNest, e) + Vector3.up * Mathf.Sin(e * Mathf.PI) * 0.12f;
+                yield return null;
+            }
+            t.localPosition = tuckedNest;
+        }
+
+        /// <summary>The burning grass under the sticks, 0 out … 1 fresh: small quick flames and a lot of smoke.</summary>
+        void SetGrassFlame(float k)
+        {
+            SetRate(nestFlame, 45f * k);
+            SetRate(nestSmoke, 10f + 22f * k);
+            if (nestGlow) nestGlow.localScale = Vector3.one * Mathf.Lerp(0.03f, 0.1f, k);
+            if (nestLight) nestLight.intensity = 0f;
+            SetGrassTint(Color.Lerp(AshGrass, CharredGrass, k));
+            if (fireLight)
+            {
+                var fl = fireLight.GetComponent<FireFlicker>();
+                if (fl) { fl.baseIntensity = litIntensity * 0.3f * k; fl.enabled = k > 0f; }
+                else fireLight.intensity = litIntensity * 0.3f * k;
+            }
+            if (sound) sound.fireVolume = Mathf.Lerp(0.05f, 0.3f, k);
+        }
+
+        /// <summary>The black dust heap at the end of the groove: 0 none … 1 a full pinch.</summary>
+        void ShowDust(float amount)
+        {
+            dustPile = Mathf.Clamp01(amount);
+            if (ember && !ember.activeSelf && dustPile > 0f)
+            {
+                ember.SetActive(true);
+                if (emberGlow) emberGlow.gameObject.SetActive(false);
+            }
+            if (emberDust) emberDust.localScale = new Vector3(0.07f, 0.025f, 0.06f) * Mathf.Lerp(0.15f, 1f, dustPile);
+        }
+
+        void SetGrassTint(Color c)
+        {
+            if (grass == null || mpb == null) return;
+            mpb.SetColor(BaseColor, c);
+            foreach (var r in grass) if (r) r.SetPropertyBlock(mpb);
         }
 
         void Update()
         {
+            if (CurrentState == State.Ember)
+            {
+                // the ember breathes: brighter, dimmer, never steady
+                float b = 0.65f + 0.35f * Mathf.Sin(Time.time * 2.3f) + (Mathf.PerlinNoise(Time.time * 3f, 0.3f) - 0.5f) * 0.3f;
+                if (emberGlow) emberGlow.localScale = new Vector3(0.022f, 0.016f, 0.022f) * Mathf.Lerp(0.75f, 1.25f, b);
+                if (emberLight) emberLight.intensity = 0.35f * b;
+                return;
+            }
             if (CurrentState != State.Flame) return;
             flameLeft -= Time.deltaTime;
             // the grass burns fast: the last few seconds it shrinks back
             float k = Mathf.Clamp01(flameLeft / 6f);
-            SetFlame(0.3f * Mathf.Max(0.15f, k));
+            SetGrassFlame(Mathf.Max(0.12f, k));
             if (!warnedDying && flameLeft < 6f) { warnedDying = true; FlameDying?.Invoke(); }
             if (flameLeft > 0f) return;
 
-            SetRate(fire, 0f);
-            var flicker = fireLight ? fireLight.GetComponent<FireFlicker>() : null;
-            if (flicker) flicker.enabled = false;
+            // burned down to a glow in the ash
+            SetGrassFlame(0f);
             Smouldering = true;
             SetBlowGlow(0.1f, false);
             SetState(State.Nest);
@@ -298,6 +398,8 @@ namespace Civ
 
         void Ignite()
         {
+            SetRate(nestFlame, 0f);
+            SetRate(nestSmoke, 0f);
             SetFlame(1f);
             SetRate(smoke, 7f);
             SetState(State.Lit);
